@@ -1,0 +1,41 @@
+{
+  "decision" : {
+    "decided_at" : "2026-11-10T16:47:43Z",
+    "reason" : "Last worked on 12 days ago · More clear candidates than your limit of 10",
+    "retired_before" : false,
+    "source" : "rule",
+    "verdict" : "weiter"
+  },
+  "git" : {
+    "github_url" : "https:\/\/github.com\/moinsen-dev\/percepta-community",
+    "has_uncommitted_changes" : false,
+    "is_repo" : true
+  },
+  "project_path" : "\/Users\/udi\/work\/moinsen\/opensource\/percepta-community",
+  "pumuckl_version" : 1,
+  "report" : {
+    "accent" : "#2F6F5E",
+    "ai_note" : "Die Website steht bereits live unter percepta.moinsen.dev, und mit 74 Commits steckt viel Substanz im Projekt, also lohnt der Wiedereinstieg.",
+    "ai_suggestion" : "Zuerst prüfen, ob die Astro-Website lokal noch baut und startet, Abhängigkeiten auf den aktuellen Stand bringen und die 31 lokalen Prüfungen grün machen; danach die offenen Datenschutz-Betriebsfragen aus state.md angehen.",
+    "effort_to_complete" : 45,
+    "impact" : 68,
+    "overall_gem_score" : 62,
+    "progress" : 72,
+    "re_entry_action" : "Lokal prüfen, ob die Astro-Website baut und startet, Abhängigkeiten aktualisieren und die 31 lokalen Prüfungen grün machen.",
+    "re_entry_effort" : "~2h",
+    "re_entry_why" : "Das Projekt ruht seit 1 Tag und ist nur dann sicher weiterzuführen, wenn Build, Start und Tests lokal wieder laufen.",
+    "recency" : 70,
+    "resumption_ease" : 75,
+    "vision" : "Alltagshilfen für blinde und sehbehinderte Menschen verständlich sichtbar machen und gemeinsam mit Betroffenen weiterentwickeln."
+  },
+  "retired" : false,
+  "scoring" : {
+    "ai_note" : "Die Website steht bereits live unter percepta.moinsen.dev, und mit 74 Commits steckt viel Substanz im Projekt, also lohnt der Wiedereinstieg.",
+    "ai_suggestion" : "Zuerst prüfen, ob die Astro-Website lokal noch baut und startet, Abhängigkeiten auf den aktuellen Stand bringen und die 31 lokalen Prüfungen grün machen; danach die offenen Datenschutz-Betriebsfragen aus state.md angehen.",
+    "effort_to_complete" : 45,
+    "impact" : 68,
+    "overall_gem_score" : 62,
+    "progress" : 72,
+    "recency" : 70
+  }
+}

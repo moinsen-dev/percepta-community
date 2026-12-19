@@ -1,0 +1,576 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0D5ECD9701F9C4BD7C0176A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 473896E7E3F6602029E7E175 /* Assets.xcassets */; };
+		2E39A95AFD00D205357E51AD /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC4FBDADE26E4551D15BC60 /* App.swift */; };
+		6C45D208C9E6C8502B0CBB4C /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84DB0B91B7ADF90C49ED8E95 /* Trip.swift */; };
+		7A2ED24D1029C04461F702B2 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7561A6CB528B2C5AFFA4BB /* Model.swift */; };
+		8D3AF6B04BE3DE019829ED82 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 8F22C6502CD27ECBEA00429E /* WebRTC */; };
+		954CB813839F08F5F1E1C2DA /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDAE91EAF0E8D532974D08D /* Voice.swift */; };
+		A5B0CF27E85B5A1F443603AF /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25955F7B2FB6F0B56234BBDC /* Reader.swift */; };
+		C030000E659D1A32812F083E /* Everyday.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3EF64AD2638BA17110DA2F3 /* Everyday.swift */; };
+		C9218C43DDDE73C3776F558F /* Flows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EEE2B0D314661AC5913BDAA /* Flows.swift */; };
+		D83F9DB226027B5BDD50AECB /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5024E43CBECDB846AC8A1E16 /* CoreTests.swift */; };
+		DF62F7FF2772598B83E4099B /* Live.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350311E0F65D45067FB43199 /* Live.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7A9C3CD3F6E66770FC90C977 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B658A30D1E13A2F9854DBDFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C88CCE2E3DDD531A181BDD61;
+			remoteInfo = Percepta;
+		};
+		7E595E133BF9DFF1AE3A7F1E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B658A30D1E13A2F9854DBDFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C88CCE2E3DDD531A181BDD61;
+			remoteInfo = Percepta;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		25955F7B2FB6F0B56234BBDC /* Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader.swift; sourceTree = "<group>"; };
+		350311E0F65D45067FB43199 /* Live.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Live.swift; sourceTree = "<group>"; };
+		473896E7E3F6602029E7E175 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4EEE2B0D314661AC5913BDAA /* Flows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Flows.swift; sourceTree = "<group>"; };
+		5024E43CBECDB846AC8A1E16 /* CoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreTests.swift; sourceTree = "<group>"; };
+		58FCADC8BAACC58BC856C628 /* PerceptaUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PerceptaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5BC4FBDADE26E4551D15BC60 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		6D2F7055CE121AB8CD103450 /* Percepta.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Percepta.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F7561A6CB528B2C5AFFA4BB /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
+		84DB0B91B7ADF90C49ED8E95 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
+		CB3D121E95423ACEB374209B /* PerceptaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PerceptaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3EF64AD2638BA17110DA2F3 /* Everyday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Everyday.swift; sourceTree = "<group>"; };
+		EBDAE91EAF0E8D532974D08D /* Voice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C405FC1645EF550AEDF20D57 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8D3AF6B04BE3DE019829ED82 /* WebRTC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1FB5112DBAB0D4543C0274ED /* Percepta */ = {
+			isa = PBXGroup;
+			children = (
+				5BC4FBDADE26E4551D15BC60 /* App.swift */,
+				473896E7E3F6602029E7E175 /* Assets.xcassets */,
+				E3EF64AD2638BA17110DA2F3 /* Everyday.swift */,
+				350311E0F65D45067FB43199 /* Live.swift */,
+				6F7561A6CB528B2C5AFFA4BB /* Model.swift */,
+				25955F7B2FB6F0B56234BBDC /* Reader.swift */,
+				84DB0B91B7ADF90C49ED8E95 /* Trip.swift */,
+				EBDAE91EAF0E8D532974D08D /* Voice.swift */,
+			);
+			path = Percepta;
+			sourceTree = "<group>";
+		};
+		45B3581BCC08CCBFB6C4542A = {
+			isa = PBXGroup;
+			children = (
+				1FB5112DBAB0D4543C0274ED /* Percepta */,
+				AC4C1273196E9D43436EFA78 /* Tests */,
+				B1CAB62A20646A449EE6A47E /* UITests */,
+				6F8DB98FC149137CEF65FE31 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6F8DB98FC149137CEF65FE31 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6D2F7055CE121AB8CD103450 /* Percepta.app */,
+				CB3D121E95423ACEB374209B /* PerceptaTests.xctest */,
+				58FCADC8BAACC58BC856C628 /* PerceptaUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AC4C1273196E9D43436EFA78 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				5024E43CBECDB846AC8A1E16 /* CoreTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		B1CAB62A20646A449EE6A47E /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				4EEE2B0D314661AC5913BDAA /* Flows.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		274FDA677B7975789B87011D /* PerceptaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 58AD04A52A98CAE06CBC4332 /* Build configuration list for PBXNativeTarget "PerceptaTests" */;
+			buildPhases = (
+				764BDB32386E8E42D53244AC /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3E91965BBFC8C902D57D1953 /* PBXTargetDependency */,
+			);
+			name = PerceptaTests;
+			packageProductDependencies = (
+			);
+			productName = PerceptaTests;
+			productReference = CB3D121E95423ACEB374209B /* PerceptaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C88CCE2E3DDD531A181BDD61 /* Percepta */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A36145EC04833AEF083224EF /* Build configuration list for PBXNativeTarget "Percepta" */;
+			buildPhases = (
+				50DEA7B0F1C9B95F91F0FFAF /* Sources */,
+				5005AAE634E9531D8A9B8D25 /* Resources */,
+				C405FC1645EF550AEDF20D57 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Percepta;
+			packageProductDependencies = (
+				8F22C6502CD27ECBEA00429E /* WebRTC */,
+			);
+			productName = Percepta;
+			productReference = 6D2F7055CE121AB8CD103450 /* Percepta.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F31F405D03573186AE71500E /* PerceptaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9C93CD6D0F240D39E7664EAE /* Build configuration list for PBXNativeTarget "PerceptaUITests" */;
+			buildPhases = (
+				7057AEA7613F86EA7C02F709 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				424A6A9C81EDC249796B306E /* PBXTargetDependency */,
+			);
+			name = PerceptaUITests;
+			packageProductDependencies = (
+			);
+			productName = PerceptaUITests;
+			productReference = 58FCADC8BAACC58BC856C628 /* PerceptaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B658A30D1E13A2F9854DBDFF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					F31F405D03573186AE71500E = {
+						TestTargetID = C88CCE2E3DDD531A181BDD61;
+					};
+				};
+			};
+			buildConfigurationList = DD99E266B5DF3F7A04EC89F1 /* Build configuration list for PBXProject "Percepta" */;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+			);
+			mainGroup = 45B3581BCC08CCBFB6C4542A;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				95CF4A2D263D690FC9EE8DC5 /* XCRemoteSwiftPackageReference "WebRTC" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 6F8DB98FC149137CEF65FE31 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C88CCE2E3DDD531A181BDD61 /* Percepta */,
+				274FDA677B7975789B87011D /* PerceptaTests */,
+				F31F405D03573186AE71500E /* PerceptaUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5005AAE634E9531D8A9B8D25 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D5ECD9701F9C4BD7C0176A6 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		50DEA7B0F1C9B95F91F0FFAF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2E39A95AFD00D205357E51AD /* App.swift in Sources */,
+				C030000E659D1A32812F083E /* Everyday.swift in Sources */,
+				DF62F7FF2772598B83E4099B /* Live.swift in Sources */,
+				7A2ED24D1029C04461F702B2 /* Model.swift in Sources */,
+				A5B0CF27E85B5A1F443603AF /* Reader.swift in Sources */,
+				6C45D208C9E6C8502B0CBB4C /* Trip.swift in Sources */,
+				954CB813839F08F5F1E1C2DA /* Voice.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7057AEA7613F86EA7C02F709 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C9218C43DDDE73C3776F558F /* Flows.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		764BDB32386E8E42D53244AC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D83F9DB226027B5BDD50AECB /* CoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3E91965BBFC8C902D57D1953 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C88CCE2E3DDD531A181BDD61 /* Percepta */;
+			targetProxy = 7E595E133BF9DFF1AE3A7F1E /* PBXContainerItemProxy */;
+		};
+		424A6A9C81EDC249796B306E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C88CCE2E3DDD531A181BDD61 /* Percepta */;
+			targetProxy = 7A9C3CD3F6E66770FC90C977 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		164880106681CA5E7EC76A14 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Percepta.app/Percepta";
+			};
+			name = Release;
+		};
+		266B44BA8A40963B0F2FEC43 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_LANGUAGE = de;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		6647DBAED4D4034532293AA0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Percepta.app/Percepta";
+			};
+			name = Debug;
+		};
+		7D076B0F5B226596788B439A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Percepta;
+			};
+			name = Debug;
+		};
+		80A30A44ABFB044430DD89EB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CFBundleDisplayName = Percepta;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Percepta liest Bilder lokal. Nur freigegebene Livehilfe überträgt Kamerabilder.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Percepta kann deinen Standort auf Wunsch einmalig für einen Orientierungspunkt verwenden.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Für dein Diktat oder eine von dir gestartete Livehilfe.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Percepta erkennt deine Sprache auf diesem iPhone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		86DE7B3D70CE9D2825E5A849 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Percepta;
+			};
+			name = Release;
+		};
+		B05769891F3F6CD90ED6F2B2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_CFBundleDisplayName = Percepta;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Percepta liest Bilder lokal. Nur freigegebene Livehilfe überträgt Kamerabilder.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Percepta kann deinen Standort auf Wunsch einmalig für einen Orientierungspunkt verwenden.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Für dein Diktat oder eine von dir gestartete Livehilfe.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Percepta erkennt deine Sprache auf diesem iPhone.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moinsen.percepta.community;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		DE615C8A10978727883DA7F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_LANGUAGE = de;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		58AD04A52A98CAE06CBC4332 /* Build configuration list for PBXNativeTarget "PerceptaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6647DBAED4D4034532293AA0 /* Debug */,
+				164880106681CA5E7EC76A14 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9C93CD6D0F240D39E7664EAE /* Build configuration list for PBXNativeTarget "PerceptaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7D076B0F5B226596788B439A /* Debug */,
+				86DE7B3D70CE9D2825E5A849 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A36145EC04833AEF083224EF /* Build configuration list for PBXNativeTarget "Percepta" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				80A30A44ABFB044430DD89EB /* Debug */,
+				B05769891F3F6CD90ED6F2B2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DD99E266B5DF3F7A04EC89F1 /* Build configuration list for PBXProject "Percepta" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				266B44BA8A40963B0F2FEC43 /* Debug */,
+				DE615C8A10978727883DA7F7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		95CF4A2D263D690FC9EE8DC5 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = {
+				kind = exactVersion;
+				version = 159.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		8F22C6502CD27ECBEA00429E /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 95CF4A2D263D690FC9EE8DC5 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B658A30D1E13A2F9854DBDFF /* Project object */;
+}

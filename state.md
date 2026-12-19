@@ -1,5 +1,15 @@
 # Percepta — Projektstand
 
+## Übergabe
+
+19. Dezember 2026 · Der Bauauftrag zur nativen iPhone-App konkretisiert die bisherige Forschungsphase. Die Website und der geschlossene Interviewempfang bleiben unverändert.
+
+1. Umgesetzt ist eine [SwiftUI-Testfassung](ios/README.md) mit zwei direkten Einstiegen, lokalem Journal und optionalem Livezugang. Das Journal verbindet eigene Einträge über Ziel und Gültigkeit. Ein separater Graphdienst wäre für diese begrenzte Zuordnung zusätzlicher Betrieb.
+2. Die [Abnahme](ios/ABNAHME.md) trennt lokale Tests, Geräteinstallation und ausstehende Alltagsprüfung. Die automatische Richtungsansage bleibt gesperrt.
+3. Der Live-Testserver läuft nur bei eigener Einrichtung. Es gab weder einen kostenpflichtigen Test noch einen öffentlichen Rollout. Die Datenschutzbeschreibung der älteren separaten Test-App gilt nicht für diesen Livebetrieb.
+
+## Historischer Stand der Website
+
 Stand: 2026-10-28. Koordination: Codex. Zuletzt ergänzt: Use-Case-Karte als Website-Seite (Branch, noch nicht veröffentlicht); davor gespeichertes Plan-Szenario für eine persönliche Alltagshilfe mit Meta-Brille, iPhone mit LiDAR und Mac mini M6. Websitebereiche „Tipps und Tricks“ und „Ideen für die Zukunft“ sind veröffentlicht; eine Assistenz-App ist noch nicht implementiert. Keine Architektur- oder Beschaffungsentscheidung. Die unten datierten Veröffentlichungs- und Betriebsnachweise bleiben historische Angaben.
 
 ## Aktuelle Phase

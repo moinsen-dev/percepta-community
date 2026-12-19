@@ -1,0 +1,257 @@
+import AVFoundation
+import SwiftUI
+
+@main struct PerceptaApp: App {
+  @State private var book: Book
+  init() {
+    #if DEBUG
+      if ProcessInfo.processInfo.arguments.contains("-perceptaUITest") {
+        let test = Book(file: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        test.data.automatic = false
+        _book = State(initialValue: test)
+        return
+      }
+    #endif
+    _book = State(initialValue: Book())
+  }
+  @Environment(\.scenePhase) private var phase
+  var body: some Scene {
+    WindowGroup {
+      Home()
+        .environment(book)
+        .tint(Color.accent)
+        .onChange(of: phase) { _, value in
+          if value == .active { book.purge() }
+          if value == .background {
+            book.voice.stop()
+            book.last = ""
+          }
+        }
+        .onReceive(
+          NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+        ) { _ in
+          if book.voice.listening != nil { book.voice.stop() }
+        }
+    }
+  }
+}
+
+extension Color {
+  static let accent = Color(
+    UIColor { trait in
+      trait.userInterfaceStyle == .dark
+        ? UIColor(red: 0.41, green: 0.91, blue: 0.78, alpha: 1)
+        : UIColor(red: 0, green: 0.36, blue: 0.31, alpha: 1)
+    })
+}
+struct Home: View {
+  @Environment(Book.self) private var book
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.dynamicTypeSize) private var size
+  @State private var path: [Page] = []
+  enum Page: Hashable { case trip, daily, read, notes, alerts, audio, live, list }
+  var body: some View {
+    NavigationStack(path: $path) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          (size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout()))
+          {
+            HStack {
+              Image(systemName: "circle.hexagongrid.fill").foregroundStyle(Color.accent)
+              Text("Percepta").font(.title2.bold())
+            }
+            if !size.isAccessibilitySize { Spacer() }
+            NavigationLink(value: Page.audio) {
+              Label("Einstellungen", systemImage: "slider.horizontal.3").font(.subheadline).frame(
+                minHeight: 48)
+            }.accessibilityLabel("Stimme und Anzeige")
+          }
+          if !book.data.trip.destination.isEmpty {
+            Button {
+              path.append(.trip)
+            } label: {
+              Label(
+                "Fortsetzen · \(book.data.trip.destination)", systemImage: "arrow.turn.down.right"
+              )
+              .font(.headline).frame(minHeight: 48)
+            }
+          }
+          Text("Was möchtest du tun?").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+          Tile(
+            title: "Unterwegs", detail: "Reise und Orientierung", icon: "location.north.fill",
+            page: .trip, prominent: true)
+          Tile(
+            title: "Alltag", detail: "Einkauf, Post und mehr", icon: "basket.fill", page: .daily,
+            prominent: false)
+          Tile(
+            title: "Vorlesen", detail: "Kamera oder Foto", icon: "text.viewfinder", page: .read,
+            prominent: false)
+          VStack(spacing: 0) {
+            Row("Orte und Notizen", "bookmark", .notes, accessory: true)
+            Divider()
+            Row("Zeitpläne und Erinnerungen", "bell", .alerts, accessory: true)
+            Divider()
+            Row("Livehilfe und Guthaben", "waveform", .live, accessory: true)
+          }.padding(.horizontal).background(
+            Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+          Label("Kamera aus · Lesen funktioniert lokal.", systemImage: "lock")
+            .foregroundStyle(.primary).font(.subheadline)
+        }.padding(.horizontal, 20).padding(.bottom)
+      }
+      .background(Color(uiColor: .systemGroupedBackground))
+      .navigationTitle("Start").navigationBarTitleDisplayMode(.inline)
+      .toolbar(.hidden, for: .navigationBar)
+      .navigationDestination(for: Page.self) { page in
+        switch page {
+        case .trip: TripScreen()
+        case .daily: DailyScreen()
+        case .list: Shopping()
+        case .notes: Notes()
+        case .alerts: Alarms()
+        case .audio: SettingsScreen()
+        case .read: Reader()
+        case .live: LiveScreen()
+        }
+      }
+    }
+    .safeAreaInset(edge: .bottom) {
+      if path.last != .live
+        && (!book.last.isEmpty || book.voice.listening != nil || book.processing)
+      {
+        HStack {
+          Button {
+            book.say(book.last, force: true)
+          } label: {
+            Label("Letzte Ansage", systemImage: "arrow.counterclockwise").frame(minHeight: 44)
+          }.disabled(book.last.isEmpty)
+          Spacer()
+          Button {
+            book.voice.stopID = UUID()
+            book.voice.stop(announce: true)
+            book.last = ""
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+          } label: {
+            Label("Stopp", systemImage: "stop.fill").frame(minHeight: 44)
+          }.tint(.red)
+        }.font(.headline).padding(.horizontal).background(.bar)
+      }
+    }
+    .overlay {
+      if phase != .active {
+        Color(uiColor: .systemBackground).ignoresSafeArea().overlay(
+          Text("Percepta").font(.title.bold()))
+      }
+    }
+    .alert(
+      "Hinweis",
+      isPresented: Binding(
+        get: { book.error != nil || book.voice.problem != nil },
+        set: { _ in
+          book.error = nil
+          book.voice.problem = nil
+        })
+    ) {
+      Button("OK") {}
+    } message: {
+      Text(book.error ?? book.voice.problem ?? "")
+    }
+    .onChange(of: path) { _, _ in
+      book.voice.stop()
+      book.last = ""
+    }
+  }
+}
+struct Tile: View {
+  let title: String, detail: String, icon: String
+  let page: Home.Page
+  let prominent: Bool
+  var body: some View {
+    NavigationLink(value: page) {
+      HStack(spacing: 16) {
+        Image(systemName: icon).font(.title).frame(width: 36)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title).font(.title2.bold())
+          Text(detail).font(.body)
+        }
+        Spacer(minLength: 0)
+        Image(systemName: "chevron.right").font(.headline)
+      }.padding(20).frame(minHeight: 106)
+        .foregroundStyle(prominent ? Color.white : .primary)
+        .background(
+          prominent
+            ? Color(red: 0.01, green: 0.32, blue: 0.28)
+            : Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+    }.buttonStyle(.plain)
+  }
+}
+struct Row: View {
+  let title: String, symbol: String, page: Home.Page
+  var accessory = false
+  init(_ title: String, _ symbol: String, _ page: Home.Page, accessory: Bool = false) {
+    self.accessory = accessory
+    self.title = title
+    self.symbol = symbol
+    self.page = page
+  }
+  var body: some View {
+    NavigationLink(value: page) {
+      HStack {
+        Label(title, systemImage: symbol).frame(
+          maxWidth: .infinity, minHeight: 54, alignment: .leading)
+        if accessory {
+          Image(systemName: "chevron.right").font(.footnote.bold()).accessibilityHidden(true)
+        }
+      }
+    }
+  }
+}
+struct DailyScreen: View {
+  @Environment(Book.self) var book
+  @State private var question = ""
+  var body: some View {
+    List {
+      Section {
+        Row("Einkaufsliste", "basket", .list)
+        Row("Etikett, Karte oder Brief lesen", "text.viewfinder", .read)
+        Row("Zeitpläne", "bell", .alerts)
+        Row("Orte und Notizen", "bookmark", .notes)
+      }
+      Section("Jemanden fragen") {
+        Entry("Deine Frage", $question)
+        Button("Frage laut vorlesen") { book.say(question, force: true) }.disabled(
+          question.cleaned.isEmpty)
+        Text("Tippen übernimmt den Satz ins Feld. Erst Vorlesen spricht ihn aus.")
+        ForEach(
+          ["Wo ist der Eingang?", "Wo finde ich die Toilette?", "Welche Linie ist das?"], id: \.self
+        ) { phrase in
+          Button(phrase) { question = phrase }
+        }
+      }
+    }.navigationTitle("Alltag")
+  }
+}
+struct SettingsScreen: View {
+  @Environment(Book.self) var book
+  var body: some View {
+    @Bindable var book = book
+    Form {
+      Section("Stimme") {
+        Toggle("Automatisch vorlesen", isOn: $book.data.automatic)
+        Toggle("Lautsprecher bevorzugen", isOn: $book.data.speaker)
+        Text("Bei VoiceOver gilt die Systemausgabe. Andere Personen können den Lautsprecher hören.")
+          .font(.footnote)
+        Text("Sprechtempo · \(Int((book.data.rate * 100).rounded())) von 100")
+        Slider(value: $book.data.rate, in: 0.32...0.6) { Text("Sprechtempo") }
+        Button("Stimme ausprobieren") {
+          book.say("Du kannst jede Ansage stoppen und wiederholen.", force: true)
+        }
+      }
+      Toggle("Kurze Einkaufshinweise", isOn: $book.data.quiet)
+      Toggle("Lesetext vergrößern", isOn: $book.data.large)
+      Text(
+        "Das Mikrofon neben einem Eingabefeld startet das lokale Diktat. Erneut tippen zum Beenden. Deine Einträge bleiben auf diesem iPhone."
+      )
+    }.navigationTitle("Stimme und Anzeige").onDisappear { book.save() }
+  }
+}

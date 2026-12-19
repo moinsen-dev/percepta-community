@@ -13,3 +13,6 @@ private/
 test-results/
 playwright-report/
 worker/configuration.d.ts
+xcuserdata/
+*.xcuserstate
+ios/LiveServer/*.sqlite*
