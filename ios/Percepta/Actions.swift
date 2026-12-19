@@ -1,653 +1,376 @@
 import AVFoundation
-import CoreLocation
-import MapKit
 import SwiftUI
-import UserNotifications
 
 extension Conversation {
   var plan: Journey { book.data.trip }
   var list: String {
-    let rows = book.data.items.filter { !$0.done }.map(\.name)
-    return rows.isEmpty ? "Nichts mehr offen." : "Offen sind " + rows.joined(separator: ", ") + "."
+    let names = book.data.items.filter { !$0.done }.map(\.name)
+    return names.isEmpty ? "Nichts offen." : "Offen sind " + names.joined(separator: ", ") + "."
   }
-  var place: UUID? { book.activeShop ?? plan.placeID }
-  func result(_ text: String) {
-    if let error = book.error {
-      book.error = nil
-      say(error)
-      return
-    }
-    say(text)
+  var selected: Note? { book.data.notes.first { $0.id == current && $0.valid(.now) } }
+  func store(_ change: (inout Journal) -> Void) -> Bool {
+    let original = book.data
+    change(&book.data)
+    if book.save() { return true }
+    book.data = original
+    return false
   }
-  func saved(_ message: String) {
-    if book.save() { say(message) } else { result("Nicht gespeichert.") }
+  func shop(_ change: (inout Journal) -> Void) -> String {
+    let original = book.data.items
+    guard store(change) else { return "Liste nicht gespeichert." }
+    book.undo = original
+    return book.shortAnswers ? "Liste geändert." : list
   }
-  func trip(_ name: String, _ p: Place? = nil) {
-    guard !name.cleaned.isEmpty else {
-      step = .destination
-      say("Wohin möchtest du?", clip: "goal")
-      return
+  func matches(_ name: String) -> [Place] {
+    let query = Self.normal(name)
+    if query.isEmpty {
+      let id = book.activeShop ?? plan.placeID
+      return book.data.places.filter { $0.id == id }
     }
-    let candidates = book.data.places.filter {
-      Self.normal($0.name) == Self.normal(name)
-        || Self.normal($0.title.replacingOccurrences(of: ",", with: "")) == Self.normal(name)
-        || Self.normal($0.name + " " + $0.detail) == Self.normal(name)
+    return book.data.places.filter {
+      Self.normal($0.title) == query || Self.normal($0.name) == query
     }
-    if p == nil && candidates.count > 1 {
-      step = .choose(candidates)
-      say("Welcher Ort? " + candidates.map(\.title).joined(separator: " oder "))
-      return
-    }
-    let found = p ?? candidates.first
-    let old = plan
-    let next = Journey(placeID: found?.id, detail: found?.detail, destination: found?.name ?? name)
-    if old.title == next.title {
-      say("Ziel bleibt \(old.title). Sage Reiseplan oder Navigation.")
-      return
-    }
-    book.data.trip = next
-    if !book.save() {
-      book.data.trip = old
-      result("Ziel nicht gespeichert.")
-      return
-    }
-    book.shoppingPlaceID = nil
-    book.overrideShopping = false
-    let info =
-      book.data.currentNotes(at: .now).isEmpty
-      ? "" : " Persönliche Hinweise vorhanden. Sag Ortswissen."
-    let reminders =
-      book.data.alarms.contains(where: \.journey)
-      ? " Die bisherigen Reisezeiten gelten weiter. Bitte prüfen." : ""
-    say(
-      "Ziel \(next.title).\(info)\(reminders) Sag Navigation für Apple Karten, oder Eingang und den Namen. Keine Hinderniswarnung.",
-      from: "Dein gerade gespeichertes Reiseziel.")
   }
-  func add(_ raw: String) {
-    let lines = raw.replacingOccurrences(of: " und ", with: ",", options: .caseInsensitive)
-      .replacingOccurrences(of: " Komma ", with: ",", options: .caseInsensitive)
-    let old = book.data.items
-    book.changeList("Hinzugefügt") { $0.add(lines) }
-    if book.error != nil { book.data.items = old }
-    result(book.shortAnswers ? "Erfasst." : list + " Sag hab ich, um den ersten Artikel abzuhaken.")
-  }
-  func saveNote(_ n: Note, replacing: UUID? = nil) {
-    guard book.remember([n], replacing: replacing) else {
-      result("Nicht gespeichert.")
-      return
-    }
-    current = n.id
-    say("Gespeichert. " + n.summary, from: n.why)
-  }
-  func remember(_ text: String, preference: Focus? = nil) {
-    guard !plan.destination.isEmpty else {
-      say("Zuerst ein Ziel nennen. Zum Beispiel Ziel Gemeindehaus Nord.")
-      return
-    }
-    let n = Note(
-      place: plan.destination, text: text, placeID: plan.placeID, detail: plan.detail,
-      kind: preference == nil ? .experience : .preference, focus: preference)
-    step = .duration(n)
-    say(
-      "Für \(n.location.title): \(text). Sage nur heute, immer an diesem Ort, bis zum Umbau oder vergiss das."
-    )
-  }
-  func alarm(_ raw: String) {
-    let calendar = Calendar.current
-    let s = raw.replacingOccurrences(of: " Uhr ", with: ":", options: .caseInsensitive)
-    let pattern = #"\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\b"#
-    guard let range = s.range(of: pattern, options: .regularExpression) else {
-      say("Nenne die Uhrzeit zuerst. Zum Beispiel erinnere mich um 8 Uhr an den Termin.")
-      return
-    }
-    let parts = s[range].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
-    let daily = Self.normal(raw).contains("täglich")
-    let matches = DateComponents(hour: parts[0], minute: parts.count > 1 ? parts[1] : 0)
-    guard let date = calendar.nextDate(after: .now, matching: matches, matchingPolicy: .nextTime)
-    else {
-      say("Uhrzeit nicht erkannt.")
-      return
-    }
-    let label = String(s[range.upperBound...]).trimmingCharacters(
-      in: CharacterSet(charactersIn: " :.")
-    ).replacingOccurrences(
-      of: #"^(Uhr |an |täglich )+"#, with: "", options: [.regularExpression, .caseInsensitive])
-    let travel = raw.lowercased().contains("ausstieg") || raw.lowercased().contains("abfahrt")
-    let a = Alarm(
-      text: label.isEmpty ? (travel ? "Reisehinweis" : "Erinnerung") : label, date: date,
-      daily: daily, journey: travel && !daily && !plan.destination.isEmpty)
-    step = .alarm(a)
-    say(
-      "\(a.text), \(daily ? "täglich ab":"einmal am") \(date.formatted(date:.abbreviated,time:.shortened)). Nur nach Uhrzeit. Mit ja bestätigen."
-    )
-  }
-  func execute(_ input: String) async {
-    let raw = input.replacingOccurrences(
-      of: #"(?i)^(?:hey )?per[cz]epta[,.]?\s+"#, with: "", options: .regularExpression
-    ).trimmingCharacters(
-      in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
-    let w = Self.normal(raw)
-    let token = session
-    func rest(_ prefix: String) -> String? {
-      guard raw.lowercased().hasPrefix(prefix + " ") else { return nil }
-      return String(raw.dropFirst(prefix.count + 1)).cleaned
-    }
-    func isOne(_ values: String...) -> Bool { values.contains(w) }
-    if isOne("stopp", "stop", "ruhe", "beenden", "mikrofon aus") {
-      stop(pause: w != "ruhe")
-      return
-    }
-    if w == "vergiss das", case .idle = step,
-      let n = book.data.notes.first(where: { $0.id == current })
+  func perform(_ op: OperationRequest, _ words: String) async -> String {
+    let text = op.text.cleaned
+    let place = op.ort.cleaned
+    let value = op.wert.cleaned
+    let places = matches(place)
+    let context = places.first
+    let whereExactly = "Welcher Ort? " + places.map(\.title).joined(separator: " oder ")
+    let now = Date()
+    let question = Self.normal(words)
+    if ["nachfrage", "eingang", "punkt", "richtung", "linie", "wissen"].contains(op.action)
+      && [
+        "was weißt du", "was weisst du", "was habe ich", "was haben wir", "was war noch",
+        "wie war das", "erinnerst du",
+      ].contains(where: { question.contains($0) })
     {
-      step = .erase(n.id)
-      say("\(n.text) löschen? Ja oder nein.")
-      return
-    }
-    if isOne("abbrechen", "nein", "vergiss das") {
-      step = .idle
-      say("Verworfen. Was möchtest du tun?")
-      return
-    }
-    if isOne("noch einmal", "nochmal", "noch mal", "wiederholen", "was ist passiert") {
-      say(reply, from: source, clip: prompt)
-      return
-    }
-    if isOne("woher weißt du das", "quelle", "woher weisst du das") {
-      say(source, from: source)
-      return
-    }
-    let yes = isOne("ja", "bestätigen", "ja bitte", "speichern")
-    let pending = step
-    step = .idle
-    switch pending {
-    case .live(let video, let seconds):
-      if isOne("live starten", "live starten bitte", "life starten", "live start") {
-        startLive(video, seconds)
-      } else {
-        say("Live nicht gestartet. Mikrofon bleibt nur für lokale Befehle aktiv.")
+      let named = book.data.places.filter {
+        (" " + question + " ").contains(" " + Self.normal($0.title) + " ")
       }
-      return
-    case .endTrip where yes:
-      book.endTrip()
-      if let n = book.suggestion {
-        book.suggestion = nil
-        step = .duration(n)
-        say("Reise beendet. \(n.text) merken? Nur heute, immer an diesem Ort oder vergiss das.")
-      } else {
-        result("Reise beendet.")
+      if named.count == 1, let match = named.first {
+        return await perform(
+          .init("wissen", op.action == "wissen" ? text : "", ort: match.title), "")
       }
-      return
-    case .navigate(let url) where yes:
-      stop(silent: true, pause: false)
-      if !simulate { await UIApplication.shared.open(url) }
-      return
-    case .alarm(let alarm) where yes:
-      if !simulate {
-        await book.schedule(alarm)
-        if token == session { result("Erinnerung gespeichert.") }
+    }
+    switch op.action {
+    case "nachfrage": return "Nicht ausgeführt. " + (text.nonempty ?? "Bitte genauer nachfragen.")
+    case "ziel":
+      guard !text.isEmpty else { return "Wohin möchtest du?" }
+      let candidates = matches(text)
+      guard candidates.count <= 1 else {
+        return "Welcher Ort? " + candidates.map(\.title).joined(separator: " oder ")
       }
-      return
-    case .cancelAlarm(let a) where yes:
-      book.cancel(a)
-      result("Erinnerung gelöscht.")
-      return
-    case .person(let phrase) where yes:
-      say(phrase, from: "Deine vorbereitete Frage.")
-      return
-    case .forget(let p) where yes:
-      if book.forget([], place: p.id) {
+      let p = candidates.first
+      let target = Journey(placeID: p?.id, detail: p?.detail, destination: p?.name ?? text)
+      if Self.normal(target.title) != Self.normal(plan.title) {
+        guard store({ $0.trip = target }) else { return "Ziel nicht gespeichert." }
+        book.shoppingPlaceID = nil
+        book.overrideShopping = false
         current = nil
-        say("Ort vergessen.")
-      } else {
-        result("Nicht gelöscht.")
       }
-      return
-    case .erase(let id) where yes:
-      if book.forget([id]) {
-        current = nil
-        say("Angabe vergessen.")
-      } else {
-        result("Nicht gelöscht.")
-      }
-      return
-    case .bookmark(let note) where yes:
-      saveNote(note)
-      return
-    case .review(var n):
-      guard
-        let d = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
-          .firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw))?.date, d > Date()
-      else {
-        step = pending
-        say("Bitte ein zukünftiges Datum oder abbrechen.")
-        return
-      }
-      n.duration = .review
-      n.until = d
-      step = .bookmark(n)
-      say(n.text + " bis " + d.formatted() + ". Speichern?")
-      return
-    case .duration(var n):
-      if isOne("nur heute", "heute") {
-        n.duration = .today
-        n.until = Calendar.current.dateInterval(of: .day, for: .now)?.end
-      } else if isOne("immer", "immer an diesem ort", "dauerhaft") {
-        n.duration = .always
-      } else if isOne("bis zum umbau", "bis zum datum") {
-        step = .review(n)
-        say("Wann soll die Angabe verfallen? Nenne das Prüfdatum.")
-        return
-      } else {
-        step = pending
-        say("Nur heute, immer, bis zum Umbau oder vergiss das?")
-        return
-      }
-      saveNote(n)
-      return
-    case .edit(var n):
-      n.text = raw
-      n.created = .now
-      saveNote(n, replacing: n.id)
-      return
-    case .destination:
-      trip(raw)
-      return
-    case .choose(let choices):
-      let hits = choices.filter {
-        Self.normal($0.detail) == w
-          || Self.normal($0.title).replacingOccurrences(of: ",", with: "") == w
-      }
-      guard hits.count == 1, let p = hits.first else {
-        step = pending
-        say("Ortszusatz nicht eindeutig. Bitte wiederholen oder abbrechen.")
-        return
-      }
-      trip(p.name, p)
-      return
-    case .items where !isOne("liste", "liste vorlesen", "was fehlt", "hilfe"):
-      add(raw)
-      return
-    case .note:
-      remember(raw)
-      return
-    default: break
-    }
-    if isOne("hilfe", "menü", "start", "was kannst du", "zurück zum start") {
-      say(
-        "Sag Hilfe und das Thema. Unterwegs, Einkauf, Lesen, Notizen oder Live. Oder sag Einstellungen, Erinnerungen, Guthaben oder Stopp."
-      )
-      return
-    }
-    if w == "hilfe unterwegs" {
-      say(
-        "Sag Ziel und Ort. Dann Eingang, Linie, Richtung oder Punkt mit deiner Angabe. Frag wo bin ich, Reiseplan oder sag Navigation. Sag Abfahrt oder Ausstieg mit Uhrzeit."
-      )
-      return
-    }
-    if w == "hilfe lesen" {
-      say(
-        "Sag Foto lesen, nächste Seite, ganze Seite, Zeile und Nummer, finde und ein Wort, Summe, Preis, Datum oder Seiten löschen. Für einen Versuch ohne Kamera sag Lesebeispiel."
-      )
-      return
-    }
-    if w == "hilfe einkauf" {
-      say(
-        "Sag Einkaufsliste und die Artikel, hab ich, rückgängig oder was fehlt. Zum Lesen sag Produkt lesen. Preis und Datum kannst du nachfragen."
-      )
-      return
-    }
-    if w == "hilfe notizen" {
-      say(
-        "Wähle zuerst ein Ziel. Dann sag merk dir und deinen Satz. Mit Ortswissen, Angabe und Nummer, Quelle, korrigieren oder vergiss das bearbeitest du dein Wissen."
-      )
-      return
-    }
-    if w == "hilfe live" {
-      say(
-        "Livegespräch ist nur Ton. Livehilfe sendet auch Bilder. Sag die Sekunden dazu, etwa Livehilfe 30 Sekunden. Im Gespräch führt Percepta lokal zurück. Live beenden schaltet ab."
-      )
-      return
-    }
-    if isOne("hörprobe", "stimme ausprobieren", "live stimme ausprobieren") {
-      say("Aufnahme einer echten Live-Antwort.", from: "Aufnahme, ohne Netz.", clip: "testA")
-      return
-    }
-    if isOne("stimme juni", "stimme nuri", "stimme flitz") {
-      UserDefaults.standard.set(String(w.dropFirst(7)), forKey: "liveVoice")
-      say("Für das nächste Livegespräch eingestellt.")
-      return
-    }
-    if w.hasPrefix("livegespräch ") || w.hasPrefix("livehilfe ") || w.hasPrefix("live mit kamera ")
-    {
-      let parts = w.split(separator: " ")
-      guard let seconds = parts.compactMap({ Int($0) }).first, [15, 30, 60, 120].contains(seconds),
-        !w.contains("minute")
-      else {
-        say("Wähle 15, 30, 60 oder 120 Sekunden.")
-        return
-      }
-      await offer(video: !w.hasPrefix("livegespräch"), duration: seconds)
-      return
-    }
-    if isOne(
-      "live", "live gespräch", "livegespräch", "life gespräch", "live telefonieren", "gpt live",
-      "live chat", "livechat", "live modus", "livemodus", "live starten", "live stimme",
-      "live audio")
-    {
-      await offer(video: false)
-      return
-    }
-    if isOne(
-      "livehilfe", "live hilfe", "live video", "livevideo", "live mit kamera", "kamera live",
-      "schau mit")
-    {
-      await offer(video: true)
-      return
-    }
-    if isOne("guthaben", "verbrauch", "zeitkonto") {
-      guard let access = call.server else {
-        say("Kein Livezugang. Lokal bleibt alles verfügbar.")
-        return
-      }
-      await call.check(access)
-      if token == session { say(call.status, from: "Zeitkonto auf deinem Server.") }
-      return
-    }
-    if isOne("status", "vor der abfahrt", "technik") {
-      UIDevice.current.isBatteryMonitoringEnabled = true
-      let level = Int(UIDevice.current.batteryLevel * 100)
-      let output =
-        AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? "unbekannt"
-      say(
-        "Lokal, Kamera aus. Mikrofon für Befehle. Ausgabe \(output). \(level<0 ? "":"Akku \(level) Prozent.") \(plan.brief). Keine Hinderniserkennung oder Liveabfahrten."
-      )
-      return
-    }
-    if isOne(
-      "leiser", "nur das nötigste", "kurz", "ausführlich", "langsamer", "schneller", "lautsprecher",
-      "ausgabe über lautsprecher", "lautsprecher aus", "vibration aus", "vibration an")
-    {
-      if w.contains("lautsprecher") {
-        book.data.speaker = !w.hasSuffix("aus")
-      } else if w.contains("vibration") {
-        UserDefaults.standard.set(w.hasSuffix("aus"), forKey: "noHaptics")
-      } else if w == "langsamer" || w == "schneller" {
-        book.data.rate = min(0.6, max(0.32, book.data.rate + (w == "schneller" ? 0.045 : -0.045)))
-      } else {
-        book.data.quiet = w != "ausführlich"
-      }
-      saved("Einstellung übernommen.")
-      return
-    }
-    if isOne("unterwegs", "ziel", "reise", "ich möchte los") {
-      step = .destination
-      say("Wohin möchtest du?", clip: "goal")
-      return
-    }
-    if let goal = rest("ziel") ?? rest("ich möchte nach") ?? rest("bring mich zu") ?? rest(
-      "ich möchte zum") ?? rest("zum") ?? rest("zur") ?? rest("navigiere zu")
-    {
-      trip(goal)
-      return
-    }
-    if isOne("wo bin ich", "standort", "adresse") {
-      busy = true
-      locator.callback = { [weak self] value in
-        guard let self, token == self.session else { return }
-        self.busy = false
-        self.say(
-          value + " " + self.lastAnchor, from: "Apple Standortabfrage und eigene Bestätigung.")
-      }
-      locator.start()
-      return
-    }
-    if w == "weiter" && !pages.isEmpty {
-      _ = await readCommand(raw, w)
-      return
-    }
-    if isOne(
-      "pause", "reise pausieren", "weiter", "fortsetzen", "reise fortsetzen", "reiseplan",
-      "wo war ich gerade", "wo war ich", "navigation", "reise beenden",
-      "ab hier kenne ich mich aus", "rückweg")
-    {
-      guard !plan.destination.isEmpty else {
-        say("Kein Ziel gespeichert. Sag Ziel und den Ort.")
-        return
-      }
-      switch w {
-      case "reise beenden", "ab hier kenne ich mich aus":
-        step = .endTrip
-        say("Reise mit Reisehinweisen beenden? Ja oder nein.")
+      let hints =
+        book.data.currentNotes(at: now).isEmpty
+        ? "" : " Persönliche Hinweise vorhanden. Auf Wunsch abfragen."
+      return "Reiseziel " + plan.title + "." + hints
+        + (book.data.alarms.contains(where: \.journey) ? " Bestehende Reisewecker prüfen." : "")
+    case "eingang", "linie", "richtung", "punkt", "reiseplan", "pause", "fortsetzen", "reiseende",
+      "navigation":
+      guard !plan.destination.isEmpty else { return "Noch kein Reiseziel. Wohin möchtest du?" }
+      switch op.action {
+      case "reiseende": return ask(.endTrip, "Reise nach \(plan.title) und Reisewecker beenden?")
       case "navigation":
-        if let url = URL(string: "https://maps.apple.com/")?.appending(queryItems: [
-          URLQueryItem(name: "daddr", value: plan.title)
-        ]) {
-          step = .navigate(url)
-          say("Ziel \(plan.title) an Apple Karten übergeben? Ja oder nein.")
+        guard
+          let url = URL(string: "https://maps.apple.com/")?.appending(queryItems: [
+            URLQueryItem(name: "daddr", value: plan.title)
+          ])
+        else { return "Karten nicht verfügbar." }
+        return ask(
+          .navigate(url), "Ziel \(plan.title) an Apple Karten übergeben? Dabei endet das Gespräch.")
+      case "reiseplan": break
+      case "pause", "fortsetzen":
+        guard store({ $0.trip.paused = op.action == "pause" }) else {
+          return "Änderung fehlgeschlagen."
         }
-      case "pause", "reise pausieren":
-        book.data.trip.paused = true
-        saved("Reise pausiert. Zeitliche Erinnerungen bleiben aktiv.")
-      case "weiter", "fortsetzen", "reise fortsetzen":
-        book.data.trip.paused = false
-        saved("Reise fortgesetzt. \(plan.brief). Standort und Richtung neu prüfen. " + lastAnchor)
-      case "rückweg":
-        step = .destination
-        say("Bitte nenne das Rückziel. Richtung und Zugänge müssen erneut geprüft werden.")
       default:
-        say(
-          plan.brief + ". " + lastAnchor, from: "Dein Reiseplan und der von dir bestätigte Punkt.")
+        guard !text.isEmpty else { return "Welche Angabe soll ich übernehmen?" }
+        guard
+          store({ j in
+            switch op.action {
+            case "eingang": j.trip.via = text
+            case "linie": j.trip.line = text
+            case "richtung": j.trip.direction = text
+            default:
+              j.trip.anchor = text
+              j.trip.confirmed = now
+            }
+          })
+        else { return "Änderung fehlgeschlagen." }
       }
-      return
-    }
-    for (label, key) in [
-      ("eingang", \Journey.via), ("linie", \Journey.line), ("richtung", \Journey.direction),
-      ("orientierungspunkt", \Journey.anchor), ("punkt", \Journey.anchor),
-      ("etage", \Journey.anchor),
-    ] {
-      if let value = rest(label) {
-        guard !plan.destination.isEmpty else {
-          say("Zuerst ein Reiseziel wählen.")
-          return
-        }
-        book.data.trip[keyPath: key] = value
-        if key == \Journey.anchor { book.data.trip.confirmed = .now }
-        saved("Für diese Reise gespeichert. \(label) \(value).")
-        return
+      return (plan.paused ? "Pausiert. " : "Dein Plan. ") + plan.brief + ". " + lastAnchor
+    case "standort":
+      return ask(.location, "Adresse über Apple abrufen und für die Antwort mit OpenAI teilen?")
+    case "liste": return list
+    case "einkaufen":
+      guard !text.isEmpty else { return "Was möchtest du einkaufen?" }
+      return shop { $0.add(text) }
+    case "abhaken", "ersetzen":
+      let hits = book.data.items.indices.filter {
+        !book.data.items[$0].done
+          && (text.isEmpty || Self.normal(book.data.items[$0].name) == Self.normal(text))
       }
-    }
-    if isOne("orte", "meine orte") {
-      say(
-        book.data.places.isEmpty
-          ? "Keine Orte gespeichert." : book.data.places.map(\.title).joined(separator: ", "))
-      return
-    }
-    if isOne("einstellungen", "ausgabe") {
-      say(
-        "Sag langsamer, schneller, kurz, ausführlich, Lautsprecher aus, Vibration aus, Startansage aus oder Stimme Juni, Nuri oder Flitz für Live."
-      )
-      return
-    }
-    if isOne(
-      "startansage aus", "startansage an", "automatisch vorlesen", "automatisch vorlesen aus",
-      "große schrift", "normale schrift")
-    {
-      if w.hasPrefix("startansage") {
-        UserDefaults.standard.set(w.hasSuffix("aus"), forKey: "introOff")
-      } else if w.contains("schrift") {
-        book.data.large = w.hasPrefix("große")
-      } else {
-        book.data.automatic = !w.hasSuffix("aus")
+      guard let i = hits.first, hits.count == 1 || (text.isEmpty && op.action == "abhaken") else {
+        return "Kein eindeutiger Artikel. " + list
       }
-      saved("Einstellung übernommen.")
-      return
-    }
-    if isOne("einkaufsliste", "einkaufen", "einkauf", "liste schreiben") {
-      step = .items
-      say("Was brauchst du? Nenne die Artikel in einem Satz.", clip: "items")
-      return
-    }
-    if let items = rest("einkaufsliste") ?? rest("auf die liste") ?? rest("ich brauche")
-      ?? rest("füge hinzu")
-    {
-      add(items)
-      return
-    }
-    if isOne(
-      "liste", "liste vorlesen", "was fehlt", "was fehlt noch", "offene artikel",
-      "einkaufsliste vorlesen")
-    {
-      say(list, from: "Deine lokale Einkaufsliste.")
-      return
-    }
-    if isOne("zurück", "rückgängig", "zurücknehmen", "undo") {
-      guard let items = book.undo else {
-        say("Keine Listenänderung zum Zurücknehmen.")
-        return
+      if op.action == "ersetzen" {
+        guard !value.isEmpty, !text.isEmpty else { return "Was soll wodurch ersetzt werden?" }
+        return shop { $0.items[i].name = value }
       }
-      book.data.items = items
+      return shop { $0.items[i].done = true }
+    case "rueckgaengig":
+      guard let undo = book.undo, store({ $0.items = undo }) else {
+        return "Keine Rücknahme möglich."
+      }
       book.undo = nil
-      saved("Zurückgenommen. " + list)
-      return
-    }
-    if let replace = rest("ersetze"),
-      let split = replace.range(of: " durch ", options: .caseInsensitive)
-    {
-      let old = String(replace[..<split.lowerBound])
-      let new = String(replace[split.upperBound...])
-      guard
-        let idx = book.data.items.firstIndex(where: { Self.normal($0.name) == Self.normal(old) })
-      else {
-        say("Artikel nicht gefunden.")
-        return
+      return "Zurückgenommen. " + list
+    case "aufraeumen": return ask(.clean, "Erledigte Artikel entfernen?")
+    case "laden":
+      guard places.count == 1, let context else {
+        return places.isEmpty ? "Filiale nicht gespeichert." : whereExactly
       }
-      book.changeList("Ersetzt") { $0.items[idx].name = new }
-      result(list)
-      return
-    }
-    if isOne("hab ich", "habe ich", "streich das") || w.hasPrefix("streiche ")
-      || w.hasPrefix("erledigt ")
-    {
-      let name = rest("streiche") ?? rest("erledigt")
-      guard
-        let idx = book.data.items.firstIndex(where: {
-          !$0.done && (name == nil || Self.normal($0.name) == Self.normal(name!))
-        })
-      else {
-        say("Kein passender offener Artikel.")
-        return
+      book.shoppingPlaceID = context.id
+      book.overrideShopping = false
+      current = nil
+      return "Einkauf in \(context.title)."
+    case "orte":
+      return book.data.places.map(\.title).joined(separator: ", ").nonempty
+        ?? "Keine gespeicherten Orte."
+    case "wissen", "merken", "vorliebe", "ort_loeschen":
+      guard places.count <= 1 else { return whereExactly }
+      if op.action == "wissen" {
+        current = nil
+        let notes = book.data.notes.filter {
+          $0.valid(now)
+            && (context != nil ? $0.placeID == context?.id : place.isEmpty && !text.isEmpty)
+        }
+        let found =
+          text.isEmpty
+          ? notes
+          : notes.filter {
+            $0.text.localizedCaseInsensitiveContains(text)
+              || $0.location.title.localizedCaseInsensitiveContains(text)
+          }
+        let matches = found.isEmpty && context != nil ? notes : found
+        guard !matches.isEmpty else {
+          return "Keine gültige Angabe für diese Anfrage. Gegebenenfalls nach dem Ort fragen."
+        }
+        if matches.count == 1 { current = matches.first?.id }
+        if let context, matches.count > 1 {
+          return book.data.briefing(
+            at: context.id, now: now, plan: context.id == plan.placeID ? plan.via : "")
+        }
+        return matches.prefix(3).map(\.summary).joined(separator: " ")
       }
-      let item = book.data.items[idx]
-      book.changeList("Erledigt") { $0.items[idx].done = true }
-      result(
-        book.shortAnswers
-          ? (book.data.items.first(where: { !$0.done })?.name ?? "Fertig.")
-          : item.name + " erledigt. " + list)
-      return
-    }
-    if isOne(
-      "orts­wissen", "ortswissen", "was weißt du über diesen ort", "meine erinnerungen", "notizen",
-      "was weißt du hier", "was weißt du über diesen ort hier")
-    {
-      guard let id = place else {
-        say(
-          book.data.places.isEmpty
-            ? "Keine Orte gespeichert."
-            : "Wähle ein Ziel. " + book.data.places.map(\.title).joined(separator: ", "))
-        return
+      if op.action == "ort_loeschen" {
+        guard let context else { return "Ort nicht eindeutig gespeichert." }
+        let count = book.data.notes.filter { $0.placeID == context.id }.count
+        return ask(
+          .erase(context),
+          "Ort \(context.title) mit \(count) Angaben löschen?"
+            + (plan.placeID == context.id ? " Auch Reise und Reisewecker entfallen." : ""))
       }
-      let notes = book.data.notes.filter { $0.placeID == id && $0.valid(.now) }
-      current = notes.first?.id
-      say(
-        book.data.briefing(at: id, now: .now, plan: plan.via),
-        from: notes.map(\.why).joined(separator: " "))
-      return
-    }
-    if isOne("merk dir", "merken", "notiz") {
-      step = .note
-      say("Was soll ich für dieses Ziel behalten?")
-      return
-    }
-    if w != "notiz löschen", let n = rest("merk dir") ?? rest("merke dir") ?? rest("notiz") {
-      remember(n)
-      return
-    }
-    if isOne("nur sorte und preis", "beim einkauf kurz antworten") {
-      remember(raw, preference: w.contains("preis") ? .price : .quiet)
-      return
-    }
-    if isOne("vergiss diesen ort", "ort vergessen"),
-      let p = book.data.places.first(where: { $0.id == place })
-    {
-      step = .forget(p)
-      let affected = book.data.notes.filter { $0.placeID == p.id }.map(\.text).joined(
-        separator: ", ")
-      say(
-        "\(p.title). \(affected). \(p.id==plan.placeID ? "Auch die laufende Reise und ihre Reisehinweise werden entfernt.":"") Wirklich löschen? Ja oder nein."
+      let name = context?.name ?? (place.isEmpty ? plan.destination : place)
+      guard !name.isEmpty else { return "Für welchen Ort soll ich das speichern?" }
+      let preference = op.action == "vorliebe"
+      let focus: Focus? =
+        preference
+        ? (value == "preis"
+          ? .price : value == "kurz" ? .quiet : value == "ausführlich" ? .loud : nil) : nil
+      guard (!preference && !text.isEmpty) || focus != nil else {
+        return "Was genau soll ich mir merken?"
+      }
+      let today = value == "heute"
+      let note = Note(
+        place: name, text: focus?.rawValue ?? text,
+        until: today ? Calendar.current.dateInterval(of: .day, for: now)?.end : nil,
+        placeID: context?.id, detail: context?.detail ?? (place.isEmpty ? plan.detail : nil),
+        kind: preference ? .preference : .experience, duration: today ? .today : .always,
+        focus: focus)
+      return ask(
+        .memory(note, nil),
+        "Für \(note.location.title) \(today ? "nur heute":"bis zum Widerruf") speichern? \(note.text)"
       )
-      return
-    }
-    if w.hasPrefix("angabe "), let i = Int(w.dropFirst(7)), let id = place {
-      let notes = book.data.notes.filter { $0.placeID == id && $0.valid(.now) }
-      guard notes.indices.contains(i - 1) else {
-        say("Diese Nummer gibt es hier nicht.")
-        return
+    case "quelle": return selected?.why ?? "Bitte zuerst die konkrete Angabe suchen."
+    case "korrigieren", "vergessen":
+      guard let n = selected else {
+        return "Welche einzelne Angabe? Bitte zuerst nach Ort und Stichwort fragen."
       }
-      let note = notes[i - 1]
-      current = note.id
-      say(note.summary, from: note.why)
-      return
-    }
-    if isOne("korrigieren", "vergiss das bitte", "notiz löschen"),
-      let n = book.data.notes.first(where: { $0.id == current })
-    {
-      if w == "korrigieren" {
-        step = .edit(n)
-        say("\(n.text). Wie lautet die Korrektur?")
-      } else {
-        step = .erase(n.id)
-        say("\(n.text) löschen? Ja oder nein.")
+      if op.action == "vergessen" {
+        return ask(.delete(n), "Angabe \(n.text) für \(n.location.title) löschen?")
       }
-      return
-    }
-    if isOne("erinnerungen", "zeitpläne") {
-      say(
-        book.data.alarms.isEmpty
-          ? "Keine Erinnerungen."
-          : book.data.alarms.map { $0.text + " " + $0.date.formatted() }.joined(separator: ". "))
-      return
-    }
-    if isOne("verschieben", "zehn minuten später", "erinnerung löschen"),
-      let a = book.data.alarms.sorted(by: { $0.date < $1.date }).first
-    {
-      if w.contains("löschen") {
-        step = .cancelAlarm(a)
-        say("\(a.text) löschen? Ja oder nein.")
-      } else if !simulate {
-        await book.schedule(a, later: true)
-        result("In zehn Minuten.")
+      guard !text.isEmpty, n.origin == .experience else {
+        return "Bitte den neuen Wortlaut der eigenen Notiz nennen."
       }
+      var updated = n
+      updated.text = text
+      updated.created = now
+      return ask(.memory(updated, n.id), "Für \(n.location.title) durch \(text) ersetzen?")
+    case "termine":
+      return book.data.alarms.map { $0.text + " " + $0.date.formatted() }.joined(separator: ". ")
+        .nonempty ?? "Keine Zeitpläne."
+    case "wecker": return prepareAlarm(text, value, place)
+    case "wecker_loeschen", "verschieben":
+      let hits = book.data.alarms.filter {
+        text.isEmpty || $0.text.localizedCaseInsensitiveContains(text)
+      }
+      guard hits.count == 1, let alarm = hits.first else {
+        return "Kein eindeutiger Termin. Bitte den Namen nennen."
+      }
+      if op.action == "wecker_loeschen" {
+        return ask(.cancel(alarm), "Erinnerung \(alarm.text) löschen?")
+      }
+      await book.schedule(alarm, later: true)
+      return "Zusätzlicher Hinweis in zehn Minuten."
+    case "kamera_an":
+      if call.video { return "Kamera ist schon an. Nur neue Bilder auswerten." }
+      return ask(
+        .camera,
+        "Die Rückkamera zeigt OpenAI deine Umgebung. Keine privaten Briefe zeigen. Kamera jetzt einschalten?"
+      )
+    case "kamera_aus":
+      call.cameraOff()
+      return "Kamera aus. Die früheren Bilder sind veraltet."
+    case "lesen":
+      if call.video { return "Die Kamera ist aktiv. Bitte nur das aktuell sichtbare Bild lesen." }
+      let command = Self.normal(text)
+      if command == "lesebeispiel" || command == "seiten löschen"
+        || (pages.isEmpty == false
+          && !["foto lesen", "foto wiederholen", "nächste seite", "brief lesen", "text lesen"]
+            .contains(command))
+      {
+        if await readCommand(text, command) { return reply }
+      }
+      return ask(
+        .read(command == "nächste seite" ? command : "foto lesen"),
+        "Ein Foto lokal lesen und erkannten Text an OpenAI übermitteln? Für private Post lieber die lokale Leseansicht öffnen."
+      )
+    case "einstellung": return settings(Self.normal(text))
+    case "konto":
       return
+        "Vor diesem Gespräch waren \(call.seconds) Sekunden verfügbar. Noch höchstens \(call.remaining) Sekunden im Gespräch. Erst danach wird abgerechnet."
+    case "oeffnen":
+      let destinations: [String: Home.Page] = [
+        "unterwegs": .trip, "alltag": .daily, "einkauf": .list, "notizen": .notes,
+        "vorlesen": .read, "erinnerungen": .alerts, "einstellungen": .audio,
+        "gerätewechsel": .transfer,
+      ]
+      guard let page = destinations[Self.normal(text)] else {
+        return "Welche Ansicht möchtest du öffnen?"
+      }
+      requestedPage = page
+      return "Ansicht \(text) ausgewählt. Sie ist beim Schließen des Gesprächs sichtbar."
+    default: return "Keine Änderung. Bitte genauer nachfragen."
     }
-    if w.hasPrefix("erinnere") || w.hasPrefix("erinnerung ") || w.hasPrefix("ausstieg ")
-      || w.hasPrefix("abfahrt ")
-    {
-      alarm(raw)
-      return
+  }
+  func confirm(_ action: PendingAction) async -> String {
+    switch action {
+    case .memory(let n, let old):
+      guard book.remember([n], replacing: old) else { return "Speichern fehlgeschlagen." }
+      current = n.id
+      return "Gespeichert. " + n.summary
+    case .delete(let n):
+      guard book.data.notes.contains(n), book.forget([n.id]) else { return "Nicht gelöscht." }
+      current = nil
+      return "Angabe gelöscht."
+    case .erase(let place):
+      guard book.forget([], place: place.id) else { return "Nicht gelöscht." }
+      current = nil
+      return "Ort gelöscht."
+    case .clean: return shop { $0.items.removeAll(where: \.done) }
+    case .cancel(let a):
+      book.cancel(a)
+      return book.error ?? "Termin gelöscht."
+    case .alarm(let a):
+      await book.schedule(a)
+      if let error = book.error {
+        book.error = nil
+        return error
+      }
+      return "Erinnerung gespeichert."
+    case .navigate(let url):
+      if !simulate {
+        stop(silent: true)
+        await UIApplication.shared.open(url)
+      }
+      return "Übergabe an Karten."
+    case .endTrip:
+      book.endTrip()
+      return book.error ?? "Reise beendet."
+    case .location:
+      let token = session
+      var response: String?
+      locator.callback = { response = $0 }
+      locator.start()
+      for _ in 0..<90 where response == nil && token == session && !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(100))
+      }
+      locator.busy = false
+      locator.callback = nil
+      return (response ?? "Standort unbekannt.") + " " + lastAnchor
+    case .camera:
+      clearPicture()
+      return await call.cameraOn()
+        ? "Kamera an. Nur neue Bilder beschreiben." : "Kamera nicht verfügbar. Kein Bild."
+    case .read(let command):
+      guard await readCommand(command, command) else { return "Bitte Aufnahme wiederholen." }
+      return reply
     }
-    if let phrase = rest("frage") ?? rest("frag") {
-      step = .person(phrase)
-      say("Soll ich die Frage laut vorlesen? Ja oder nein.")
-      return
+  }
+  func prepareAlarm(_ label: String, _ time: String, _ recurrence: String) -> String {
+    let cal = Calendar.current
+    var date: Date?
+    if time.hasPrefix("+"), let minutes = Int(time.dropFirst()), (1...10080).contains(minutes) {
+      date = Date().addingTimeInterval(Double(minutes) * 60)
+    } else {
+      let parts = time.split(separator: ":").compactMap { Int($0) }
+      if parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) {
+        let start =
+          recurrence == "morgen"
+          ? cal.dateInterval(of: .day, for: Date())!.end.addingTimeInterval(-1) : Date()
+        date = cal.nextDate(
+          after: start, matching: DateComponents(hour: parts[0], minute: parts[1]),
+          matchingPolicy: .nextTime)
+      }
     }
-    if isOne("alltag") {
-      say("Sage Einkaufsliste, Vorlesen, Erinnerung oder Frage und deinen Satz.")
-      return
+    guard let date, !label.isEmpty else { return "Bitte Uhrzeit und Inhalt nennen." }
+    let a = Alarm(
+      text: label, date: date, daily: recurrence == "täglich",
+      journey: recurrence == "reise" && !plan.destination.isEmpty)
+    return ask(
+      .alarm(a),
+      "Erinnerung \(label) \(a.daily ? "täglich ab":"am") \(date.formatted()) einrichten? Nur nach Uhrzeit."
+    )
+  }
+  func settings(_ name: String) -> String {
+    switch name {
+    case "kurz", "ausführlich": book.data.quiet = name == "kurz"
+    case "langsamer", "schneller":
+      book.data.rate = min(0.6, max(0.32, book.data.rate + (name == "schneller" ? 0.045 : -0.045)))
+    case "lautsprecher an", "lautsprecher aus": book.data.speaker = name.hasSuffix("an")
+    case "vibration an", "vibration aus":
+      UserDefaults.standard.set(name.hasSuffix("aus"), forKey: "noHaptics")
+    case "große schrift", "normale schrift": book.data.large = name == "große schrift"
+    case "startansage an", "startansage aus":
+      UserDefaults.standard.set(name.hasSuffix("aus"), forKey: "introOff")
+    case "stimme juni", "stimme nuri", "stimme flitz":
+      UserDefaults.standard.set(String(name.dropFirst(7)), forKey: "liveVoice")
+      return "Stimme für das nächste Gespräch eingestellt."
+    default: return "Diese Einstellung kenne ich nicht."
     }
-    if await readCommand(raw, w) { return }
-    say(
-      "Das habe ich nicht verstanden. Sag bitte Hilfe oder versuche es noch einmal.", clip: "retry")
+    return book.save()
+      ? "Einstellung übernommen. Tempo und Lautsprecherauswahl betreffen die lokale Ausgabe."
+      : "Nicht gespeichert."
   }
   var lastAnchor: String {
     guard let date = plan.confirmed else { return "Kein bestätigter Orientierungspunkt." }
@@ -655,3 +378,4 @@ extension Conversation {
       "Zuletzt von dir bestätigt um \(date.formatted()): \(plan.anchor). Aktuelle Richtung unbekannt."
   }
 }
+extension String { fileprivate var nonempty: String? { isEmpty ? nil : self } }

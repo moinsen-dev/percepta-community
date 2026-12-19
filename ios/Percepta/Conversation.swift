@@ -1,76 +1,93 @@
 import AVFoundation
-import AudioToolbox
-import Speech
 import SwiftUI
 
-enum DialogStep {
-  case idle, destination, items
-  case live(Bool, Int)
-  case endTrip
-  case bookmark(Note)
-  case erase(UUID)
-  case forget(Place)
-  case alarm(Alarm)
-  case cancelAlarm(Alarm)
-  case person(String)
-  case navigate(URL)
-  case choose([Place])
-  case note
-  case duration(Note)
-  case review(Note)
-  case edit(Note)
+struct OperationRequest: Codable, Equatable {
+  let action: String
+  var text: String
+  var ort: String
+  var wert: String
+  init(_ action: String, _ text: String = "", ort: String = "", wert: String = "") {
+    self.action = action
+    self.text = text
+    self.ort = ort
+    self.wert = wert
+  }
 }
+enum PendingAction {
+  case memory(Note, UUID?)
+  case delete(Note)
+  case erase(Place)
+  case alarm(Alarm)
+  case cancel(Alarm)
+  case navigate(URL)
+  case endTrip, clean, camera, location
+  case read(String)
+}
+
 @MainActor @Observable final class Conversation {
   unowned let book: Book
   let call = Call()
   let locator = Locator()
-  var step = DialogStep.idle
-  var active = false
+  var pending: PendingAction?
+  var deadline = Date.distantPast
   var showing = false
+  var active: Bool { showing || call.running }
+  var consent = false
+  var busy = false
+  var simulate = false
   var reply = ""
-  var heard = ""
-  var source = "Lokale Bedienung"
-
-  var prompt: String?
-  var listening = false
+  var current: UUID?
   var pages = [[String]]()
   var line = 0
   var page = 0
-  var busy = false
-  var inputID = UUID()
-  var speechTask: Task<Void, Never>?
-  var debounce: Task<Void, Never>?
-  var current: UUID?
-  var simulate = false
   var session = UUID()
   let capture = StillCamera()
+  var requestedPage: Home.Page?
   init(book: Book) { self.book = book }
+  static func normal(_ raw: String) -> String {
+    raw.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+  }
+  static func yes(_ input: String) -> Bool {
+    [
+      "ja", "ja bitte", "ja bitte speichern", "ja speichern", "bitte speichern", "speichern",
+      "ja mach das", "mach das", "bestätigen", "ich bestätige", "ja bitte einschalten",
+      "ja bitte löschen", "ja löschen", "ja bitte dauerhaft", "ja dauerhaft", "ja genau",
+      "ja bitte merken", "ja gerne", "ja bitte mach das",
+    ].contains(normal(input))
+  }
+  static func no(_ input: String) -> Bool {
+    ["nein", "nein danke", "abbrechen", "lieber nicht", "nein bitte nicht"].contains(normal(input))
+  }
   func setup() {
     book.voice.routeLost = { [weak self] in self?.stop(silent: true) }
     call.onEnd = { [weak self] message in
       guard let self else { return }
-      if self.call.localRequested {
-        self.call.localRequested = false
-        self.open()
-        return
-      }
+      self.reset()
       self.showing = true
-      self.active = false
-      self.step = .idle
-      self.book.voice.inDialog = false
       self.reply = message
-      self.source = "Liveverbindung"
-      self.prompt = nil
-      self.book.voice.speak(message, rate: self.book.data.rate, speaker: self.book.data.speaker)
+      if !self.simulate {
+        if message.hasPrefix("Gespräch beendet") {
+          self.book.preview("stop")
+        } else {
+          self.book.voice.speak(message, rate: self.book.data.rate, speaker: self.book.data.speaker)
+        }
+      }
     }
-  }
-  func feedback(_ success: Bool = true) {
-    if !UserDefaults.standard.bool(forKey: "noHaptics") {
-      UINotificationFeedbackGenerator().notificationOccurred(success ? .success : .warning)
+    call.waitingForConfirmation = { [weak self] in self?.pending != nil }
+    call.onCameraOff = { [weak self] in self?.pending = nil }
+    call.onAction = { [weak self] ops, words in
+      guard let self else { return ("App geschlossen.", false) }
+      let revision = self.book.revision
+      let answer = await self.apply(ops, words)
+      return (answer, self.book.revision != revision)
     }
   }
   func open() {
-    if active || call.running {
+    if consent {
+      accept()
+      return
+    }
+    if active {
       stop()
       return
     }
@@ -80,45 +97,74 @@ enum DialogStep {
     }
     setup()
     book.voice.stop()
-    book.voice.inDialog = true
-    showing = true
-    active = true
-    session = UUID()
     book.last = ""
-    step = .idle
-    say(
-      "Was möchtest du tun? Sag zum Beispiel Ziel Bahnhof, Einkaufsliste, Foto lesen oder Livegespräch. Mit Stopp beendest du den Sprachmodus.",
-      clip: "help")
+    reply = ""
+    showing = true
+    if simulate {
+      consent = ProcessInfo.processInfo.arguments.contains("consent")
+      return
+    }
+    if !UserDefaults.standard.bool(forKey: "liveConsent4") {
+      consent = true
+      book.voice.speak(Self.disclosure, rate: 0.48, speaker: false, prompt: "consent")
+      return
+    }
+    start()
   }
-  func stop(silent: Bool = false, pause: Bool = true) {
+  static let disclosure =
+    "OpenAI erhält Ton und die jeweils benötigten App-Daten. Die Kamera bleibt aus, bis du sie freigibst. Das Testkonto bezahlt bis zu zwei Minuten pro Gespräch. Mit zwei Fingern zustimmen und starten, mit VoiceOver zweimal. Gilt auch für spätere Starts."
+  func accept() {
+    guard consent else { return }
+    consent = false
+    UserDefaults.standard.set(true, forKey: "liveConsent4")
+    start()
+  }
+  func start() {
+    book.voice.stop()
+    guard !busy, !call.running else { return }
+    busy = true
+    reply = ""
+    let token = session
+    Task {
+      if let server = call.server {
+        await call.check(server)
+        guard session == token else { return }
+        busy = false
+        if !call.pending, call.seconds >= 15 {
+          let selected = UserDefaults.standard.integer(forKey: "liveSeconds")
+          let limit = [15, 30, 60, 120].contains(selected) ? selected : 120
+          call.begin(server, duration: min(limit, call.seconds))
+          return
+        }
+      }
+      guard session == token else { return }
+      busy = false
+      reply =
+        (call.server == nil ? "Gesprächszugang fehlt." : call.status)
+        + " Einkauf, Reise, Lesen und Notizen bleiben auf dem iPhone verfügbar."
+      book.voice.speak(reply, rate: book.data.rate, speaker: book.data.speaker)
+    }
+  }
+  func reset() {
     session = UUID()
-    active = false
+    pending = nil
+    current = nil
     busy = false
-    listening = false
-    step = .idle
+    consent = false
     locator.callback = nil
     locator.busy = false
-    speechTask?.cancel()
-    debounce?.cancel()
     clearPicture()
-    book.voice.stopID = UUID()
-    book.voice.stop()
-    book.voice.inDialog = false
+    reply = ""
+    book.last = ""
+  }
+  func stop(silent: Bool = false) {
+    let connected = call.running
     call.onEnd = nil
     call.end()
-    if pause && !book.data.trip.destination.isEmpty {
-      book.data.trip.paused = true
-      book.save()
-    }
+    book.voice.stop()
+    reset()
     showing = false
-    heard = ""
-    reply = ""
-    source = "Lokale Bedienung"
-    prompt = nil
-    book.last = ""
-    current = nil
-    feedback(false)
-    if !silent && !simulate {
+    if !silent && connected && !simulate {
       book.voice.speak(
         "Gestoppt. Mikrofon und Kamera sind aus.", rate: book.data.rate, speaker: book.data.speaker,
         prompt: "stop")
@@ -130,160 +176,59 @@ enum DialogStep {
     line = 0
     page = 0
   }
-  func say(_ text: String, from: String = "Lokale Bedienung", clip: String? = nil) {
-    guard !text.isEmpty else { return }
-    reply = text
-    source = from
-    prompt = clip
-    book.last = ""
-    guard active && !simulate else { return }
-    speechTask?.cancel()
-    debounce?.cancel()
-    listening = false
-    heard = ""
-    let token = UUID()
-    inputID = token
-    book.voice.stop()
-    book.voice.speak(text, rate: book.data.rate, speaker: book.data.speaker, prompt: clip)
-    speechTask = Task { [weak self] in
-      guard let self else { return }
-      try? await Task.sleep(for: .milliseconds(220))
-      guard self.ready(token) else { return }
-      // Let speech recognition hear an interruption during a long answer.
-      if self.book.voice.speaking {
-        await self.listen(token, interruptOnly: true)
+  func say(_ text: String, from: String = "") { reply = text }
+  func ask(_ operation: PendingAction, _ question: String) -> String {
+    pending = operation
+    deadline = Date().addingTimeInterval(35)
+    return question + " Bitte mit Ja oder Nein antworten."
+  }
+  func apply(_ ops: [OperationRequest], _ words: String) async -> String {
+    let token = session
+    guard !ops.isEmpty, ops.count <= 5 else { return "Keine eindeutige Aktion. Bitte nachfragen." }
+    let result: String
+    if let action = pending, Self.yes(words) {
+      guard
+        !Self.normal(words).contains("dauerhaft")
+          || {
+            if case .memory(let n, _) = action { return n.duration == .always }
+            return false
+          }()
+      else {
+        pending = nil
+        reply = "Bitte die gewünschte Gültigkeit erneut angeben."
+        return reply
       }
-      while self.ready(token) && self.book.voice.speaking {
-        try? await Task.sleep(for: .milliseconds(70))
+      pending = nil
+      guard deadline > Date() else {
+        reply = "Bestätigung abgelaufen. Bitte erneut beauftragen."
+        return reply
       }
-      guard self.ready(token) else { return }
-      try? await Task.sleep(for: .milliseconds(250))
-      guard self.ready(token) else { return }
-      await self.listen(token, interruptOnly: false)
-    }
-  }
-  func ready(_ token: UUID) -> Bool {
-    active && inputID == token && !Task.isCancelled && !call.running
-  }
-  func listen(_ token: UUID, interruptOnly: Bool) async {
-    let id = UUID()
-    let voice = book.voice
-    let task = Task { [weak self] in
-      guard let self, self.ready(token) else { return }
-      await voice.dictate(
-        id, dialog: true, interruptOnly: interruptOnly,
-        onReady: { [weak self] in
-          guard let self, self.inputID == token else { return }
-          if !interruptOnly {
-            self.listening = true
-            if !UserDefaults.standard.bool(forKey: "noHaptics") {
-              UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            }
-            AudioServicesPlaySystemSound(1113)
-          }
+      result = await confirm(action)
+    } else if Self.no(words) || ops.first?.action == "abbrechen" {
+      pending = nil
+      result = "Abgebrochen."
+    } else {
+      pending = nil
+      var replies = [String]()
+      for op in ops {
+        guard token == session, !Task.isCancelled else { return "Gespräch beendet." }
+        let answer = await perform(op, words)
+        guard session == token else { return "Gespräch beendet." }
+        if let error = book.error {
+          book.error = nil
+          replies.append(error)
+          break
         }
-      ) { [weak self] text in
-        guard let self, self.active, self.inputID == token else { return }
-        let words = Self.normal(text)
-        if interruptOnly {
-          if ["stopp", "stop", "ruhe", "percepta stopp"].contains(words)
-            && !Self.normal(self.reply).contains(words)
-          {
-            self.stop(pause: words != "ruhe")
-          }
-          return
-        }
-        self.heard = text
-        self.debounce?.cancel()
-        if ["stopp", "stop", "ruhe"].contains(words) {
-          self.stop(pause: words != "ruhe")
-          return
-        }
-        self.debounce = Task { [weak self] in
-          try? await Task.sleep(for: .milliseconds(1300))
-          guard let self, self.ready(token) else { return }
-          self.inputID = UUID()
-          self.listening = false
-          voice.stop()
-          self.feedback()
-          await self.execute(text)
-        }
+        replies.append(answer)
+        if pending != nil { break }
       }
+      result = replies.joined(separator: " ")
     }
-    try? await Task.sleep(for: .milliseconds(120))
-    if interruptOnly {
-      while ready(token) && voice.speaking { try? await Task.sleep(for: .milliseconds(70)) }
-      if voice.listening == id { voice.stop() }
-      task.cancel()
-      return
+    guard token == session else { return "Gespräch beendet." }
+    reply = result
+    if !simulate && !UserDefaults.standard.bool(forKey: "noHaptics") {
+      UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
-    while ready(token) && voice.listening == id { try? await Task.sleep(for: .milliseconds(180)) }
-    guard ready(token), heard.isEmpty else { return }
-    task.cancel()
-    let info = voice.problem ?? "Sprachpause. Mit zwei Fingern kannst du erneut starten."
-    voice.problem = nil
-    stop(silent: true, pause: false)
-    reply = info
-    showing = true
-    voice.speak(info, rate: book.data.rate, speaker: book.data.speaker)
-  }
-  func offer(video: Bool, duration: Int = 60) async {
-    guard let access = call.server else {
-      say("Livezugang fehlt. Foto lesen und Einkauf funktionieren lokal.")
-      return
-    }
-    if video && !pages.isEmpty {
-      say(
-        "Lege private Seiten zur Seite. Sag erst Seiten löschen und dann Livehilfe. Noch werden keine Bilder übertragen."
-      )
-      return
-    }
-    let ticket = session
-    busy = true
-    await call.check(access)
-    if ticket == session { busy = false }
-    guard ticket == session else { return }
-    guard !call.pending, call.seconds >= duration else {
-      say(
-        call.status
-          + (call.seconds >= 15 && !call.pending
-            ? " Sag zum Beispiel Livegespräch 15 Sekunden."
-            : " Kein Start. Du kannst lokal weiterlesen."))
-      return
-    }
-    step = .live(video, duration)
-    let medium = video ? "Bild und Ton" : "Ton ohne Kamera"
-    say(
-      "OpenAI erhält bis zu \(duration) Sekunden \(medium). Das Zeitkonto bezahlt. Sag Live starten oder abbrechen.",
-      clip: duration == 60 ? (video ? "confirmVideo" : "confirmAudio") : nil)
-  }
-  func startLive(_ video: Bool, _ duration: Int) {
-    guard let server = call.server, !call.running, !call.pending, call.seconds >= duration else {
-      say("Zeitkonto nicht verfügbar.")
-      return
-    }
-    guard !simulate, !book.voice.needsApproval else { return }
-    setup()
-    session = UUID()
-    current = nil
-    speechTask?.cancel()
-    debounce?.cancel()
-    clearPicture()
-    book.voice.stop()
-    book.voice.inDialog = false
-    book.last = ""
-    step = .idle
-    active = false
-    showing = true
-    listening = false
-    heard = ""
-    reply = ""
-    call.begin(server, duration: duration, video: video)
-  }
-  static func normal(_ raw: String) -> String {
-    raw.lowercased().trimmingCharacters(
-      in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
-    ).replacingOccurrences(of: "-", with: " ").split(whereSeparator: \.isWhitespace).joined(
-      separator: " ")
+    return result
   }
 }

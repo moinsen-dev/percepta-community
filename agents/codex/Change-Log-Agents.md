@@ -449,3 +449,12 @@ Grundlagen vom 19. Dezember 2026 waren Kapitel 6 der privaten Produktanforderung
 - 21 Kernfälle auf iPhone und Simulator, fünf lokale Servertests, relative Links, Signatur und Geräteliste geprüft. Der erste Dialogtest fand die Verwechslung eines Löschbefehls mit Notizinhalt. Der neue Test unterscheidet Entwurf und bestätigte Löschung. Der signierte Build 3 wurde installiert. Keine Veröffentlichung der App und kein Betrieb für Dritte.
 - Offen bleiben der in der Sprachabnahme beschriebene Durchlauf ohne Sicht, reale Audio- und Kameraführung, Netzausfall und Anbieterabgleich. Für die Feldabnahme beide vollständigen Alltagssituationen mit eigener Wahl von Nachfragen durchspielen.
 - Oberflächenbefunde und Testpflege sind unter [Oberflächenprüfung](../../ios/SPRACHABNAHME.md#oberflächenprüfung) getrennt dokumentiert. Die geänderte Position des Reiseplans bestand den Wiederholungstest. Alle acht unterschiedlichen UI-Fälle wurden in den Läufen zusammen erfolgreich ausgeführt.
+
+## 2026-12-19 — Ein Gespräch mit GPT Live und Weltgraph
+
+- Codex, GPT-6-Familie, genaue Buildversion unbekannt. Ausgangs-Commit 6309fbd.
+- Auftrag war die Bedienung der App samt Weltgraph direkt im Livegespräch. Der bisherige lokale Befehlsdialog entfällt. Manuelles Vorlesen und iOS-Berechtigungen bleiben verfügbar.
+- Geändert wurden iOS-Gespräch, App-Aktionen, Speicherbeleg, Audiohinweise, Projekt, LiveServer mit getrenntem Werkzeugkontingent, Tests und Dokumentation.
+- Annahme war ein privater Vermittler mit gemeinsamem Konto. Die [Abnahme einschließlich technischer Quellen](../../ios/GESPRAECH.md) trennt Tests mit künstlichem Ton auf dem Gerät von noch ausstehenden Alltagstests mit echter Sprache und VoiceOver.
+- Geändert unter ios/Percepta sind Actions, App, Conversation, Live, Model, Voice, VoiceScreen und die Sprachaufnahmen. Dazu kommen project.yml, die Xcode-Projektdatei, DialogTests, Flows, LiveServer (ledger, server, service, tools und Tests), beide README-Dateien, state.md, ABNAHME, SPRACHABNAHME, GESPRAECH und dieses Protokoll.
+- Technische Quellen im Gesprächsbericht geprüft am 19. Dezember 2026. Die erste Ortsabfrage führte zu einer unnötigen Rückfrage. Die Zuordnung wurde korrigiert und erneut am Gerät geprüft. Für die spätere Produktabnahme fehlt der Vergleich mit spontaner Sprache über Mikrofon in einer realen Alltagssituation.

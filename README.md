@@ -6,9 +6,9 @@
 
 ## Aktueller Stand / Current status
 
-19. Dezember 2026 · [Sprachmodus und Abnahme von Build 3](ios/SPRACHABNAHME.md). Die iPhone-App führt lokale Dialoge und bietet nach Freigabe GPT Live 1.2 mit Ton oder Ton und Kamera an. Der Geräteversuch hat deutsche Liveantworten empfangen. Die unabhängige Nutzung ohne Sicht ist noch offen.
+19. Dezember 2026 · [Ein Gespräch mit GPT Live 1.2 in Build 4](ios/GESPRAECH.md). Auf dem iPhone wurden mit künstlicher Sprache eine Ortsnotiz und ein Einkauf gespeichert. Die unabhängige Nutzung ohne Sicht bleibt zu prüfen.
 
-19 December 2026 · The [German voice build](ios/SPRACHABNAHME.md) adds local spoken commands and opt-in GPT Live 1.2 sessions. A device test received audio using synthetic input. Full nonvisual field testing remains open.
+19 December 2026 · [Build 4 voice tests in German](ios/GESPRAECH.md). GPT Live can now request native actions within the conversation. Device tests used synthetic speech. Nonvisual field testing remains open.
 
 19. Dezember 2026 · [Native iPhone-Testfassung](ios/README.md) mit lokalem Lesen, Reiseplanung, Einkauf und [persönlichem Wissen in der Weltgraph DB](ios/GEDAECHTNIS.md). Der [Abnahmebericht](ios/ABNAHME.md) hält Praxistests und Livebetrieb getrennt fest.
 

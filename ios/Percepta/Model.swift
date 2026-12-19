@@ -120,6 +120,7 @@ enum SignCheck {
   let voice = Voice()
   private let file: URL
   private var locked = false
+  @ObservationIgnored private(set) var revision: UInt64 = 0
   init(file: URL = URL.applicationSupportDirectory.appending(path: "percepta.json")) {
     self.file = file
     if FileManager.default.fileExists(atPath: file.path) {
@@ -149,8 +150,11 @@ enum SignCheck {
       voice.interruptForMemoryChange()
       if dialog.active {
         dialog.current = nil
-        dialog.step = .idle
-        dialog.say("Angabe abgelaufen. Rufe Ortswissen neu ab.")
+        dialog.pending = nil
+        dialog.reply = "Angabe abgelaufen."
+        dialog.call.send(
+          "Eine Angabe ist abgelaufen. Kein altes Ortswissen verwenden. Bitte neu abfragen.",
+          quiet: true)
       }
       save()
     }
@@ -160,6 +164,7 @@ enum SignCheck {
       guard !locked else { throw CocoaError(.fileReadNoPermission) }
       data.identify()
       try Graph.store(data, file: file)
+      revision &+= 1
       return true
     } catch {
       self.error = "Speichern fehlgeschlagen. Bitte Speicher und Zugriff prüfen."

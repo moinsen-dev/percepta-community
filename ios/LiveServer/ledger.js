@@ -5,10 +5,30 @@ export class Ledger {
     if (!Number.isSafeInteger(seconds) || seconds < 0)
       throw Error("Invalid budget");
     this.db = new DatabaseSync(file);
-    this.db.exec(`CREATE TABLE IF NOT EXISTS calls(
+    this.db
+      .exec(`CREATE TABLE IF NOT EXISTS tool_requests(call TEXT, request TEXT,PRIMARY KEY(call, request));
+CREATE TABLE IF NOT EXISTS calls(
       id TEXT PRIMARY KEY, reserved INTEGER NOT NULL, billed INTEGER, remote TEXT);
       CREATE UNIQUE INDEX IF NOT EXISTS one_active ON calls((1)) WHERE billed IS NULL;`);
     this.limit = seconds;
+  }
+  reserveTool(id, request, cap) {
+    if (
+      !Number.isSafeInteger(cap) ||
+      cap < 1 ||
+      cap > 80 ||
+      typeof request !== "string" ||
+      !request.length ||
+      request.length > 140
+    )
+      return false;
+    return (
+      this.db
+        .prepare(
+          "INSERT OR IGNORE INTO tool_requests SELECT ?,? WHERE (SELECT COUNT(*) FROM tool_requests) < ? AND EXISTS (SELECT 1 FROM calls WHERE id=? AND billed IS NULL)",
+        )
+        .run(id, request, cap, id).changes === 1
+    );
   }
   balance() {
     return Math.max(

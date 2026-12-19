@@ -160,5 +160,5 @@ test("Privater Zugang, Sprachsitzung ohne Kamera und keine Speichervorgabe", asy
   assert.equal(payload.session.model, "gpt-live-1.2");
   assert.equal(payload.session.store, false);
   assert.equal(payload.session.audio.output.voice, "juni");
-  assert.match(payload.session.instructions, /Kamera aus/);
+  assert.match(payload.session.instructions, /Kamera ist anfangs aus/);
 });

@@ -24,3 +24,16 @@ test("Grenzen und ungültige Werte", () => {
   db.finish("a", 0);
   assert.equal(db.balance(), 60);
 });
+test("Nur laufende Sitzung, keine doppelte Werkzeuganforderung, dauerhaftes Limit", () => {
+  const db = new Ledger(":memory:", 120);
+  assert.equal(db.reserveTool("a", "u", 1), false);
+  db.reserve("a", 30);
+  assert.equal(db.reserveTool("a", "u", 0), false);
+  assert.equal(db.reserveTool("a", "u", 1), true);
+  assert.equal(db.reserveTool("a", "u", 2), false);
+  db.finish("a", 15);
+  assert.equal(db.reserveTool("a", "v", 2), false);
+  db.reserve("b", 30);
+  assert.equal(db.reserveTool("b", "w", 1), false);
+  assert.equal(db.reserveTool("b", "w", 81), false);
+});

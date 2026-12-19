@@ -72,7 +72,7 @@ struct Home: View {
   @Environment(\.dynamicTypeSize) private var size
   @State private var path: [Page] = []
   @AppStorage("introOff") var introOff = false
-  @AppStorage("introduced") var introduced = false
+  @AppStorage("liveConsent4") var granted = false
   @State var welcomed = false
   func greet() {
     guard phase == .active else { return }
@@ -89,11 +89,11 @@ struct Home: View {
       NSClassFromString("XCTestCase") == nil, !introOff
     else { return }
     book.voice.speak(
-      "Percepta. Tippe mit zwei Fingern, mit VoiceOver zweimal. Sag Hilfe für Beispiele.",
-      rate: 0.48, speaker: book.data.speaker, prompt: introduced ? "again" : "welcome")
-    introduced = true
+      "Percepta. Tippe mit zwei Fingern, mit VoiceOver zweimal, um mit GPT Live zu sprechen.",
+      rate: 0.48, speaker: book.data.speaker, prompt: granted ? "ready" : "intro")
+
   }
-  enum Page: Hashable { case trip, daily, read, notes, alerts, audio, live, list }
+  enum Page: Hashable { case trip, daily, read, notes, alerts, audio, live, list, transfer }
   var body: some View {
     @Bindable var dialog = book.dialog
     NavigationStack(path: $path) {
@@ -130,10 +130,10 @@ struct Home: View {
           }.buttonStyle(.borderedProminent).foregroundStyle(Color(uiColor: .systemBackground))
             .accessibilityHint("Auch mit zwei Fingern doppeltippen.")
           Text(
-            "Zum Starten oder Stoppen mit zwei Fingern einmal tippen, mit VoiceOver zweimal. Nach dem Ton sprechen."
+            "Du sprichst direkt mit GPT Live. Alternativ zum Knopf mit zwei Fingern tippen, mit VoiceOver zweimal. Die Geste beendet auch das Gespräch."
           ).font(.subheadline)
           NavigationLink(value: Page.live) {
-            Label("GPT Livehilfe und Guthaben", systemImage: "waveform").font(.headline).frame(
+            Label("Gespräch und Zeitkonto", systemImage: "clock").font(.headline).frame(
               minHeight: 46)
           }
           Text("Was möchtest du tun?").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
@@ -170,14 +170,24 @@ struct Home: View {
         case .audio: SettingsScreen()
         case .read: Reader(shopping: path.dropLast().last == .list)
         case .live: LiveScreen()
+        case .transfer: MemoryTransfer()
         }
       }
     }
     .background { if !dialog.showing { TwoFinger { dialog.open() } } }
     .accessibilityAction(.magicTap) { dialog.open() }
-    .fullScreenCover(isPresented: $dialog.showing) { VoiceScreen() }
+    .fullScreenCover(
+      isPresented: $dialog.showing,
+      onDismiss: {
+        if let page = dialog.requestedPage {
+          dialog.requestedPage = nil
+          path = [page]
+        }
+      }
+    ) { VoiceScreen() }
     .onAppear {
       dialog.setup()
+
       greet()
     }
     .onChange(of: phase) { _, _ in greet() }
@@ -313,11 +323,17 @@ struct SettingsScreen: View {
   var body: some View {
     @Bindable var book = book
     Form {
-      Section("Stimme") {
-        Toggle("Hinweise außerhalb des Sprachmodus vorlesen", isOn: $book.data.automatic)
+      Section("Dein Gespräch") {
+        NavigationLink(value: Home.Page.live) {
+          Label("GPT Live · Stimme und Zeitkonto", systemImage: "waveform")
+        }
+        Toggle("Ansage beim Öffnen der App", isOn: Binding(get: { !introOff }, set: { introOff = !$0 }))
+      }
+      Section("Außerhalb des Gesprächs") {
+        Toggle("Hinweise vorlesen", isOn: $book.data.automatic)
         Toggle("Lautsprecher bevorzugen", isOn: $book.data.speaker)
         Text(
-          "Für freie lokale Texte gilt die iPhone-Stimme. Andere Personen können den Lautsprecher hören."
+          "Außerhalb des Gesprächs liest die iPhone-Stimme Texte vor. Andere Personen können den Lautsprecher hören."
         )
         .font(.footnote)
         VStack(alignment: .leading) {
@@ -329,17 +345,11 @@ struct SettingsScreen: View {
             Text("Schnell")
           }.font(.subheadline)
         }
-        Toggle("Startansage", isOn: Binding(get: { !introOff }, set: { introOff = !$0 }))
-        Button("GPT Live · Aufnahme mit Nuri") { book.preview("testA") }
-        Button("Lokale Dialogstimme anhören") { book.preview("sample") }
-        Button("Systemstimme für lokale Texte testen") {
-          book.say("Du kannst jede Ansage stoppen und wiederholen.", force: true)
-        }
       }
       Toggle("Kurze Einkaufshinweise", isOn: $book.data.quiet)
       Toggle("Lesetext vergrößern", isOn: $book.data.large)
       Text(
-        "Das Mikrofon neben einem Eingabefeld startet das lokale Diktat. Erneut tippen zum Beenden. Deine Einträge bleiben auf diesem iPhone."
+        "Das Mikrofon neben einem Eingabefeld startet das lokale Diktat. Erneut tippen zum Beenden. Im GPT-Gespräch werden angefragte Daten an OpenAI übermittelt."
       )
     }.navigationTitle("Stimme und Anzeige").onDisappear { book.save() }
   }

@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+19. Dezember 2026 · [Build 4](ios/GESPRAECH.md) führt App-Aufträge und GPT Live in einem Gespräch zusammen. Der vorherige getrennte Sprachdialog ist entfernt.
+
+1. Geprüft · Ortsnotiz nach Bestätigung und zwei Einkaufspositionen im selben WebRTC-Gespräch. Getrennter Abruf aus vorbereitetem Weltgraph.
+2. Installiert · Signierter Gerätebuild, 24 Kernprüfungen und sieben Servertests bestanden.
+3. Offen · Alltagsabnahme ohne Sicht mit echtem Ton, Kamera und VoiceOver. Der private Vermittler muss erreichbar sein.
+
+## Historischer Stand von Build 3
+
 19. Dezember 2026 · Die [Sprachabnahme](ios/SPRACHABNAHME.md) dokumentiert die erneute Prüfung aller 13 PRD-Kapitel mit der verbindlichen Bauentscheidung. Das Bedienkonzept in Build 2 erforderte trotz Diktat und Vorlesen die Auswahl einer Funktion über die Oberfläche. Die Testfassung hatte keinen eingerichteten Livezugang.
 
 1. Build 3 trennt lokale Sprachaufträge und das ausdrücklich freigegebene Livegespräch. Beide nutzen denselben Gesprächseinstieg. Private Einträge verlassen den Weltgraphen dafür nicht.

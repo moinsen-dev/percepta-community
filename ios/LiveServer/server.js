@@ -11,5 +11,6 @@ service({
   pass,
   limit,
   file,
+  toolLimit: Number(process.env.PERCEPTA_TOOL_LIMIT || 0),
   owner: process.env.PERCEPTA_TAILNET_OWNER,
 }).listen(Number(process.env.PORT || 8092), "127.0.0.1");

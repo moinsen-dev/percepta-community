@@ -7,7 +7,7 @@ import SwiftUI
   var pending = false
 }
 struct SpeakIntent: AppIntent {
-  static var title: LocalizedStringResource = "Sprachmodus starten"
+  static var title: LocalizedStringResource = "Gespräch starten"
   static var openAppWhenRun = true
   @MainActor func perform() async throws -> some IntentResult {
     LaunchSpeech.shared.pending = true
@@ -19,7 +19,7 @@ struct SpeechShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: SpeakIntent(),
-      phrases: ["Sprich mit \(.applicationName)", "Starte Sprachmodus in \(.applicationName)"],
+      phrases: ["Sprich mit \(.applicationName)", "Starte ein Gespräch in \(.applicationName)"],
       shortTitle: "Mit Percepta sprechen", systemImageName: "waveform")
   }
 }
@@ -45,66 +45,64 @@ struct TwoFinger: UIViewRepresentable {
 struct VoiceScreen: View {
   @Environment(Book.self) var book
   @Environment(\.scenePhase) var phase
-  @State var input = ""
   var body: some View {
     let d = book.dialog
     let call = d.call
     ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        Label(call.running ? "GPT Live 1.2" : "Percepta", systemImage: "waveform").font(
-          .title2.bold())
+      VStack(alignment: .leading, spacing: 20) {
+        Label("Percepta · GPT Live", systemImage: "waveform").font(.title2.bold())
         Text(
-          call.running
-            ? call.status
+          d.consent
+            ? "Deine Freigabe"
             : d.busy
-              ? "Bitte warten …"
-              : d.listening ? "Ich höre zu" : d.active ? "Sprachmodus" : "Mikrofon aus"
+              ? "Zeitkonto prüfen …"
+              : call.running ? call.status : d.simulate ? "Gespräch" : "Mikrofon aus"
         ).font(.largeTitle.bold())
-        if call.running {
-          Text(call.video ? "Kamera und Mikrofon · OpenAI" : "Nur Mikrofon · OpenAI")
-          Text(
-            "Sag „Live beenden“ oder tippe mit zwei Fingern. „Percepta lokal“ führt zum Sprachmodus."
-          )
-          Text(call.caption)
+        if d.consent {
+          Text(Conversation.disclosure).font(.title3)
+          Text("Dazu gehören zum Beispiel deine angefragte Einkaufsliste oder Ortsnotiz. Die Zustimmung kannst du unter „Gespräch und Zeitkonto“ widerrufen.")
+          Button { d.accept() } label: {
+            Text("Zustimmen und sprechen").font(.headline)
+              .frame(maxWidth: .infinity, minHeight: 48)
+          }.buttonStyle(.borderedProminent).foregroundStyle(Color(uiColor: .systemBackground))
+        } else if call.running || d.simulate {
+          if call.connected {
+            Label("Mikrofon an", systemImage: "mic.fill").font(.headline)
+          }
+          Label(
+            call.video ? "Kamera an · Ton und Bild" : "Kamera aus",
+            systemImage: call.video ? "video.fill" : "video.slash")
+          if call.video {
+            Button("Kamera ausschalten") {
+              call.cameraOff()
+              d.pending = nil
+              call.send("Kamera ausgeschaltet. Alte Bilder nicht mehr verwenden.", quiet: true)
+            }
+          }
+          if !call.video { Text("Für ein Bild frag mich nach der Kamera und bestätige die Freigabe.") }
+          Text("Sag „Stopp“ zum Beenden oder tippe mit zwei Fingern einmal, mit VoiceOver zweimal.")
+          if !call.requestText.isEmpty { Text(call.requestText).foregroundStyle(.secondary) }
+          if call.actionInProgress { ProgressView("App prüft deine Anfrage") }
+          if !d.reply.isEmpty {
+            Text("Rückmeldung der App").font(.headline)
+            Text(d.reply).font(.title3)
+          }
+          Text(call.caption).font(.title3)
         } else {
-          if d.active && !d.listening && !d.busy {
-            Text("Bitte nach dem Ton sprechen.").font(.headline)
-          }
-          if !d.heard.isEmpty { Text(d.heard).foregroundStyle(.secondary) }
-          Text(d.reply).font(book.data.large ? .largeTitle : .title2)
-          Text(d.source).font(.subheadline)
-          if d.active {
-            Button("Ansage wiederholen") { d.say(d.reply, from: d.source, clip: d.prompt) }
-              .buttonStyle(
-                .bordered)
-          } else {
-            Button("Mit Percepta sprechen") { d.open() }.buttonStyle(.borderedProminent)
-              .foregroundStyle(Color(uiColor: .systemBackground))
-          }
-          DisclosureGroup("Befehl tippen") {
-            TextField("Befehl", text: $input).textFieldStyle(.roundedBorder)
-            Button("Ausführen") {
-              let value = input
-              input = ""
-              d.speechTask?.cancel()
-              d.debounce?.cancel()
-              d.inputID = UUID()
-              d.listening = false
-              book.voice.stop()
-              Task { await d.execute(value) }
-            }.disabled(input.cleaned.isEmpty || d.busy)
-          }
+          Text(d.reply).font(.title2)
         }
       }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
     }.safeAreaInset(edge: .bottom) {
       Button {
-        d.stop(silent: !call.running && !d.active, pause: call.running || d.active)
+        d.stop()
       } label: {
-        Label(d.active || call.running ? "Stopp" : "Schließen", systemImage: "stop.fill").font(
-          .title2.bold()
-        ).frame(maxWidth: .infinity, minHeight: 54)
-      }.buttonStyle(.borderedProminent).tint(Color(red: 0.68, green: 0.05, blue: 0.1))
-        .foregroundStyle(.white).padding().background(.bar)
+        Label(
+          d.consent ? "Abbrechen" : call.running || d.busy || d.simulate ? "Stopp" : "Schließen",
+          systemImage: "stop.fill"
+        ).font(.title2.bold()).frame(maxWidth: .infinity, minHeight: 54)
+      }
+      .buttonStyle(.borderedProminent).tint(Color(red: 0.68, green: 0.05, blue: 0.1))
+      .foregroundStyle(.white).padding().background(.bar)
     }.background(TwoFinger { d.open() }).interactiveDismissDisabled().accessibilityAction(.magicTap)
     { d.open() }
     .overlay { if phase != .active { Color(uiColor: .systemBackground).ignoresSafeArea() } }
@@ -114,19 +112,18 @@ struct LiveScreen: View {
   @Environment(Book.self) var book
   @State var address = ""
   @State var pass = ""
-  @State var video = false
-  @State var seconds = 60
-  @State var confirm = false
+  @AppStorage("liveSeconds") var seconds = 120
+  @AppStorage("liveConsent4") var granted = false
   @AppStorage("liveVoice") var voice = "nuri"
   var body: some View {
     let d = book.dialog
     let call = d.call
     Form {
-      Section("GPT Live 1.2") {
+      Section("GPT Live 1.2 · Gespräch") {
         Text(
-          "Erst „Live starten“ reserviert Zeit. OpenAI erhält Ton und auf Wunsch Kamerabilder. Keine privaten Briefe zeigen. Keine Verkehrsfreigaben."
+          "Beim Gespräch erhält OpenAI Ton und angefragte App-Daten. Die Kamera startet ausgeschaltet. Nach höchstens zwei Minuten endet das Gespräch automatisch. Keine privaten Briefe zeigen. Keine Verkehrsfreigaben."
         )
-        Button("GPT Live · Aufnahme mit Nuri") { book.preview("testA") }
+        Button("Hörprobe mit Nuri abspielen") { book.preview("testA") }.frame(minHeight: 44)
         Picker("Live-Stimme", selection: $voice) {
           Text("Nuri").tag("nuri")
           Text("Juni").tag("juni")
@@ -138,9 +135,11 @@ struct LiveScreen: View {
           Text(
             "Die Testleitung stellt Adresse und Code bereit. Ohne Zugang bleibt die lokale Hilfe verfügbar."
           )
+          Text("Serveradresse").font(.headline)
           TextField("HTTPS-Adresse", text: $address).textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-          SecureField("Zugangscode", text: $pass)
+          Text("Zugangscode").font(.headline)
+          SecureField("Code eingeben", text: $pass)
           Button("Zugang kostenlos prüfen") {
             if let access = Access(address, pass) {
               call.server = access
@@ -163,23 +162,17 @@ struct LiveScreen: View {
               call.status = ""
             }
           }
-          Toggle("Kamera dazuschalten", isOn: $video)
+          if granted { Button("Gesprächsfreigabe widerrufen") { granted = false } }
           Picker("Höchstdauer", selection: $seconds) {
             ForEach([15, 30, 60, 120], id: \.self) { Text("\($0) Sekunden") }
           }
-          Button("Livegespräch vorbereiten") { confirm = true }.disabled(
-            call.pending || call.seconds < seconds || book.voice.needsApproval)
+          Button("Mit Percepta sprechen") { d.open() }.disabled(
+            call.pending || call.seconds < 15 || book.voice.needsApproval)
         }
       }
-    }.navigationTitle("Livehilfe").task { if let access = call.server { await call.check(access) } }
-      .alert("Mit OpenAI verbinden?", isPresented: $confirm) {
-        Button("Live starten") { d.startLive(video, seconds) }
-        Button("Abbrechen", role: .cancel) {}
-      } message: {
-        Text(
-          "Bis zu \(seconds) Sekunden \(video ? "Bild und Ton":"Ton ohne Kamera") über dein Zeitkonto. Zwei Finger zum Stoppen."
-        )
-      }
+    }.navigationTitle("Gespräch und Zeitkonto").task {
+      if let access = call.server { await call.check(access) }
+    }
   }
 }
 extension Book {

@@ -8,7 +8,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     Task { @MainActor in
       guard self.clip === player else { return }
       self.clip = nil
-      if !self.inDialog && self.listening == nil && !self.synthesizer.isSpeaking {
+      if self.listening == nil && !self.synthesizer.isSpeaking {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
       }
     }
@@ -17,7 +17,6 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
   var speaking: Bool { (clip?.isPlaying ?? false) || synthesizer.isSpeaking }
   var routeLost: (() -> Void)?
   var needsApproval = false
-  var inDialog = false
   private let synthesizer = AVSpeechSynthesizer()
   private let engine = AVAudioEngine()
   private var task: SFSpeechRecognitionTask?
@@ -50,7 +49,7 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
   ) {
     Task { @MainActor in
-      if !self.speaking && self.listening == nil && !self.inDialog {
+      if !self.speaking && self.listening == nil {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
       }
     }
@@ -90,19 +89,13 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     clip?.stop()
     clip = nil
     synthesizer.stopSpeaking(at: .immediate)
-    if UIAccessibility.isVoiceOverRunning && !inDialog && prompt == nil {
+    if UIAccessibility.isVoiceOverRunning && prompt == nil {
       UIAccessibility.post(notification: .announcement, argument: text)
       return
     }
     let audio = AVAudioSession.sharedInstance()
     do {
-      if inDialog {
-        try audio.setCategory(
-          .playAndRecord, mode: .voiceChat,
-          options: [.allowBluetoothHFP, .defaultToSpeaker, .duckOthers])
-        try audio.setActive(true)
-        if speaker { try audio.overrideOutputAudioPort(.speaker) }
-      } else if speaker {
+      if speaker {
         try audio.setCategory(
           .playAndRecord, mode: .default, options: [.defaultToSpeaker, .duckOthers])
         try audio.setActive(true)
@@ -132,21 +125,12 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     line.rate = rate
     synthesizer.speak(line)
   }
-  func dictate(
-    _ id: UUID, dialog: Bool = false, interruptOnly: Bool = false, onReady: (() -> Void)? = nil,
-    set: @escaping (String) -> Void
-  ) async {
+  func dictate(_ id: UUID, set: @escaping (String) -> Void) async {
     if listening == id {
       stop()
       return
     }
-    if interruptOnly {
-      guard AVAudioApplication.shared.recordPermission == .granted,
-        SFSpeechRecognizer.authorizationStatus() == .authorized
-      else { return }
-    } else {
-      stop()
-    }
+    stop()
     let current = generation
     listening = id
     let accepted = await AVAudioApplication.requestRecordPermission()
@@ -173,22 +157,15 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     do {
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(
-        .playAndRecord, mode: dialog ? .voiceChat : .measurement,
+        .playAndRecord, mode: .measurement,
         options: [.allowBluetoothHFP, .defaultToSpeaker, .duckOthers])
       try session.setActive(true)
       let input = engine.inputNode
-      if dialog && !input.isVoiceProcessingEnabled { try? input.setVoiceProcessingEnabled(true) }
       let format = input.outputFormat(forBus: 0)
       guard format.sampleRate > 0 && format.channelCount > 0 else {
         throw CocoaError(.featureUnsupported)
       }
       let req = SFSpeechAudioBufferRecognitionRequest()
-      if dialog {
-        req.contextualStrings = [
-          "Percepta", "Livegespräch", "Livehilfe", "Live starten", "Stopp", "Einkaufsliste",
-          "Orientierungspunkt", "Wiederholen", "Guthaben", "Vorlesen",
-        ]
-      }
       req.requiresOnDeviceRecognition = true
       req.shouldReportPartialResults = true
       request = req
@@ -202,10 +179,6 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
           guard current == self.generation else { return }
           if let words { set(words) }
           if done && self.generation == current {
-            if interruptOnly {
-              self.endInput()
-              return
-            }
             self.stop()
             if error != nil && words == nil {
               self.problem = "Diktat beendet. Bitte Eingabe prüfen."
@@ -214,15 +187,11 @@ final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         }
       }
       try engine.start()
-      onReady?()
-      try await Task.sleep(for: .seconds(dialog ? 50 : 25))
-      if current == generation { if interruptOnly { endInput() } else { stop() } }
+      try await Task.sleep(for: .seconds(25))
+      if current == generation { stop() }
     } catch {
       if current == generation {
-        if interruptOnly {
-          endInput()
-          return
-        }
+
         stop()
         problem = "Mikrofon nicht verfügbar. Bitte tippen."
       }

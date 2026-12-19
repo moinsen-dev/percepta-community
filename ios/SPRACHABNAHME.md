@@ -1,5 +1,7 @@
 # Percepta auf dem iPhone · Sprachabnahme am 19. Dezember 2026
 
+Historischer Bericht. Für die aktuelle Sprachbedienung gilt [Build 4](GESPRAECH.md).
+
 **Build 3 ist ein Geräteversuch. Die Produktabnahme bleibt offen.** In Build 2 waren Formulardiktat, Vorlesetasten und eine separat einzurichtende WebRTC-Verbindung implementiert. Die Startseite blieb stumm. Die Hörprobe verwendete die Systemstimme. Die App konnte einen gesprochenen Auftrag nicht über mehrere Antworten hinweg verfolgen. Die vorigen Tests hatten diese Lücke übersehen.
 
 ## Ohne Blick auf das Display

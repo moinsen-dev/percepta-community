@@ -135,21 +135,51 @@ import XCTest
   }
   func testOtherScreens() {
     launch()
-    for page in ["Orte und Notizen", "Zeitpläne", "Livehilfe", "Stimme und Anzeige"] {
+    for page in ["Orte und Notizen", "Zeitpläne", "Gespräch und Zeitkonto", "Stimme und Anzeige"] {
       tap(page)
       shot(page)
       app.navigationBars.buttons.firstMatch.tap()
     }
   }
 
+  func testVoiceSettingsAndConsentAtLargeSize() {
+    app.launchArguments = [
+      "-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-perceptaUITest", "consent",
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+    ]
+    app.launch()
+    tap("Stimme und Anzeige")
+    shot("Einstellungen groß")
+    tap("GPT Live · Stimme und Zeitkonto")
+    XCTAssertTrue(app.buttons["Hörprobe mit Nuri abspielen"].waitForExistence(timeout: 4))
+    shot("Zeitkonto groß")
+    app.navigationBars.buttons.firstMatch.tap()
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Mit Percepta sprechen")
+    shot("Freigabe groß")
+    app.swipeUp()
+    shot("Freigabe groß unten")
+    XCTAssertTrue(app.buttons["Zustimmen und sprechen"].isHittable)
+    tap("Abbrechen")
+    XCTAssertTrue(app.buttons["Mit Percepta sprechen"].waitForExistence(timeout: 5))
+  }
+
+  func testConsentScreen() {
+    launch("consent")
+    tap("Mit Percepta sprechen")
+    XCTAssertTrue(app.buttons["Zustimmen und sprechen"].waitForExistence(timeout: 4))
+    shot("Freigabe")
+    app.buttons["Abbrechen"].tap()
+    XCTAssertTrue(app.buttons["Mit Percepta sprechen"].waitForExistence(timeout: 4))
+  }
   func testSpokenEntry() {
     launch()
     let button = app.buttons["Mit Percepta sprechen"]
     XCTAssertTrue(button.waitForExistence(timeout: 4))
     button.tap()
     XCTAssertTrue(app.buttons["Stopp"].waitForExistence(timeout: 4))
-    shot("Sprachmodus")
-    app.staticTexts["Sprachmodus"].twoFingerTap()
+    shot("Gespräch")
+    app.staticTexts["Gespräch"].twoFingerTap()
     XCTAssertTrue(button.waitForExistence(timeout: 4))
     app.staticTexts["Was möchtest du tun?"].twoFingerTap()
     XCTAssertTrue(app.buttons["Stopp"].waitForExistence(timeout: 4))

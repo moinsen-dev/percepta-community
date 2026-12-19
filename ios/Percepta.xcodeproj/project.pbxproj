@@ -7,17 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		002B208FCAF1AE65E9EA5E52 /* sample.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 04DBB27B013999B651F9218E /* sample.m4a */; };
 		02ABC2AE86CE7BB730B5704A /* MemoryActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC5A70ECDCAB8F19FD36A500 /* MemoryActions.swift */; };
 		086C6FE736EB41CEA0D229C6 /* WeltgraphDB in Frameworks */ = {isa = PBXBuildFile; productRef = 410C6656F258D69BFD332F86 /* WeltgraphDB */; };
 		0D5ECD9701F9C4BD7C0176A6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 473896E7E3F6602029E7E175 /* Assets.xcassets */; };
-		1829CEA1FF8525FCC549D31E /* confirmVideo.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 5D8A6A03383EA9AAB1BEFDF3 /* confirmVideo.m4a */; };
 		2E39A95AFD00D205357E51AD /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC4FBDADE26E4551D15BC60 /* App.swift */; };
-		3A15E39C3BD404AB681A7BDA /* goal.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 605D8EB1996CD97C6B20573A /* goal.m4a */; };
-		40566326C8B6A4599C03218C /* items.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 4CCE3E4E9AC7982935626F31 /* items.m4a */; };
 		52EB9E64953C00915C92EA42 /* testA.m4a in Resources */ = {isa = PBXBuildFile; fileRef = C783F5D15B2B92C629EFFAA8 /* testA.m4a */; };
-		5720EBD0B605C0D5A2B4A6E6 /* retry.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 239C712D7F92FFAFD1AE3BFA /* retry.m4a */; };
-		5CE3EE2E1406601445448D7C /* confirmAudio.m4a in Resources */ = {isa = PBXBuildFile; fileRef = AF162C626403CA7DB88B3888 /* confirmAudio.m4a */; };
+		657FCC1358FCC5A14405D299 /* intro.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E6D9B6452D58334DEEA43907 /* intro.m4a */; };
 		6C45D208C9E6C8502B0CBB4C /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84DB0B91B7ADF90C49ED8E95 /* Trip.swift */; };
 		7A2ED24D1029C04461F702B2 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7561A6CB528B2C5AFFA4BB /* Model.swift */; };
 		80A1AA38EAFB1F127E765EAB /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18963502EE510C60B357A95 /* Conversation.swift */; };
@@ -29,19 +24,17 @@
 		97B99E572893287C262554B1 /* Configuration in Resources */ = {isa = PBXBuildFile; fileRef = 0D25D1D6D2C853DD1B4A3DE1 /* Configuration */; };
 		A037DB93403FFFE820EC801E /* Graph.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2D035A7008C301515D4F19D /* Graph.swift */; };
 		A0EC4A1E78040441F2AA4AAE /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EF0D7915E8E03B19F05C943 /* Editor.swift */; };
+		A28F6DE3063D0E4A74F00A1F /* consent.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 2CC3A5E55162E745C3DA9702 /* consent.m4a */; };
 		A5B0CF27E85B5A1F443603AF /* Reader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25955F7B2FB6F0B56234BBDC /* Reader.swift */; };
-		B5280BE3544DA7EE5A0F4947 /* welcome.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 70399DC21277505DEB31AB05 /* welcome.m4a */; };
+		A73780E2C3B6BA446E9640DC /* ready.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D5C6A3AAC6B000D0B3242648 /* ready.m4a */; };
 		BC8B93B6B3A3DEE6A461CD8F /* stop.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B4483DFE0D808CAEFDF6441E /* stop.m4a */; };
 		BECD2EA8A85BABEBC6E75203 /* SpokenReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156015DD1EB922EE5BCD10BC /* SpokenReader.swift */; };
 		C030000E659D1A32812F083E /* Everyday.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3EF64AD2638BA17110DA2F3 /* Everyday.swift */; };
-		C0BACF03E074D2A17748CCD7 /* ask.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 49222D89B6D7604B1D6BC1B7 /* ask.m4a */; };
 		C9218C43DDDE73C3776F558F /* Flows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EEE2B0D314661AC5913BDAA /* Flows.swift */; };
 		D0A8E24C2880260ADFA5D5B9 /* Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30FD83168E30B6F95B44AE18 /* Actions.swift */; };
 		D4022A98EBD193571CA97E88 /* VoiceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8C723BE6059D47A6C7B795D /* VoiceScreen.swift */; };
-		D491A1912739F36C21345D6D /* again.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 2B59736F902BEFA16A22D305 /* again.m4a */; };
 		D52905F2EDA18D2548B948F4 /* MemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CC607264E37B8CD18DD8F24 /* MemoryTests.swift */; };
 		D83F9DB226027B5BDD50AECB /* CoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5024E43CBECDB846AC8A1E16 /* CoreTests.swift */; };
-		D9AA17BF3008520C1ED471AE /* help.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BB9A9EDA7F81CCE82CC2152A /* help.m4a */; };
 		DF62F7FF2772598B83E4099B /* Live.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350311E0F65D45067FB43199 /* Live.swift */; };
 /* End PBXBuildFile section */
 
@@ -63,41 +56,34 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		04DBB27B013999B651F9218E /* sample.m4a */ = {isa = PBXFileReference; path = sample.m4a; sourceTree = "<group>"; };
 		0D25D1D6D2C853DD1B4A3DE1 /* Configuration */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Configuration; path = Percepta/Configuration; sourceTree = SOURCE_ROOT; };
 		156015DD1EB922EE5BCD10BC /* SpokenReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenReader.swift; sourceTree = "<group>"; };
 		1CC607264E37B8CD18DD8F24 /* MemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryTests.swift; sourceTree = "<group>"; };
-		239C712D7F92FFAFD1AE3BFA /* retry.m4a */ = {isa = PBXFileReference; path = retry.m4a; sourceTree = "<group>"; };
 		24351BBD6957C3A642150490 /* DialogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DialogTests.swift; sourceTree = "<group>"; };
 		25955F7B2FB6F0B56234BBDC /* Reader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader.swift; sourceTree = "<group>"; };
-		2B59736F902BEFA16A22D305 /* again.m4a */ = {isa = PBXFileReference; path = again.m4a; sourceTree = "<group>"; };
+		2CC3A5E55162E745C3DA9702 /* consent.m4a */ = {isa = PBXFileReference; path = consent.m4a; sourceTree = "<group>"; };
 		30FD83168E30B6F95B44AE18 /* Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions.swift; sourceTree = "<group>"; };
 		350311E0F65D45067FB43199 /* Live.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Live.swift; sourceTree = "<group>"; };
 		3B3CB8269DE1FAE43DEEA39D /* Notes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notes.swift; sourceTree = "<group>"; };
 		473896E7E3F6602029E7E175 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		49222D89B6D7604B1D6BC1B7 /* ask.m4a */ = {isa = PBXFileReference; path = ask.m4a; sourceTree = "<group>"; };
-		4CCE3E4E9AC7982935626F31 /* items.m4a */ = {isa = PBXFileReference; path = items.m4a; sourceTree = "<group>"; };
 		4EEE2B0D314661AC5913BDAA /* Flows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Flows.swift; sourceTree = "<group>"; };
 		5024E43CBECDB846AC8A1E16 /* CoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreTests.swift; sourceTree = "<group>"; };
 		58FCADC8BAACC58BC856C628 /* PerceptaUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PerceptaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5BC4FBDADE26E4551D15BC60 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
-		5D8A6A03383EA9AAB1BEFDF3 /* confirmVideo.m4a */ = {isa = PBXFileReference; path = confirmVideo.m4a; sourceTree = "<group>"; };
-		605D8EB1996CD97C6B20573A /* goal.m4a */ = {isa = PBXFileReference; path = goal.m4a; sourceTree = "<group>"; };
 		6D2F7055CE121AB8CD103450 /* Percepta.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Percepta.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6EF0D7915E8E03B19F05C943 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor.swift; sourceTree = "<group>"; };
 		6F7561A6CB528B2C5AFFA4BB /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
-		70399DC21277505DEB31AB05 /* welcome.m4a */ = {isa = PBXFileReference; path = welcome.m4a; sourceTree = "<group>"; };
 		84DB0B91B7ADF90C49ED8E95 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
 		A2D035A7008C301515D4F19D /* Graph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Graph.swift; sourceTree = "<group>"; };
-		AF162C626403CA7DB88B3888 /* confirmAudio.m4a */ = {isa = PBXFileReference; path = confirmAudio.m4a; sourceTree = "<group>"; };
 		B4483DFE0D808CAEFDF6441E /* stop.m4a */ = {isa = PBXFileReference; path = stop.m4a; sourceTree = "<group>"; };
-		BB9A9EDA7F81CCE82CC2152A /* help.m4a */ = {isa = PBXFileReference; path = help.m4a; sourceTree = "<group>"; };
 		BC5A70ECDCAB8F19FD36A500 /* MemoryActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryActions.swift; sourceTree = "<group>"; };
 		C783F5D15B2B92C629EFFAA8 /* testA.m4a */ = {isa = PBXFileReference; path = testA.m4a; sourceTree = "<group>"; };
 		C8C723BE6059D47A6C7B795D /* VoiceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceScreen.swift; sourceTree = "<group>"; };
 		CB3D121E95423ACEB374209B /* PerceptaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PerceptaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D5C6A3AAC6B000D0B3242648 /* ready.m4a */ = {isa = PBXFileReference; path = ready.m4a; sourceTree = "<group>"; };
 		E18963502EE510C60B357A95 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
 		E3EF64AD2638BA17110DA2F3 /* Everyday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Everyday.swift; sourceTree = "<group>"; };
+		E6D9B6452D58334DEEA43907 /* intro.m4a */ = {isa = PBXFileReference; path = intro.m4a; sourceTree = "<group>"; };
 		E8C3A67FD899C89F93BA4F6A /* WeltgraphDB */ = {isa = PBXFileReference; lastKnownFileType = folder; name = WeltgraphDB; path = Dependencies/WeltgraphDB; sourceTree = SOURCE_ROOT; };
 		EBDAE91EAF0E8D532974D08D /* Voice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
 		F9FCF704A72F94DCF9FEA135 /* Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transfer.swift; sourceTree = "<group>"; };
@@ -144,18 +130,11 @@
 		23D002D93C69596505FECA6D /* Prompts */ = {
 			isa = PBXGroup;
 			children = (
-				2B59736F902BEFA16A22D305 /* again.m4a */,
-				49222D89B6D7604B1D6BC1B7 /* ask.m4a */,
-				AF162C626403CA7DB88B3888 /* confirmAudio.m4a */,
-				5D8A6A03383EA9AAB1BEFDF3 /* confirmVideo.m4a */,
-				605D8EB1996CD97C6B20573A /* goal.m4a */,
-				BB9A9EDA7F81CCE82CC2152A /* help.m4a */,
-				4CCE3E4E9AC7982935626F31 /* items.m4a */,
-				239C712D7F92FFAFD1AE3BFA /* retry.m4a */,
-				04DBB27B013999B651F9218E /* sample.m4a */,
+				2CC3A5E55162E745C3DA9702 /* consent.m4a */,
+				E6D9B6452D58334DEEA43907 /* intro.m4a */,
+				D5C6A3AAC6B000D0B3242648 /* ready.m4a */,
 				B4483DFE0D808CAEFDF6441E /* stop.m4a */,
 				C783F5D15B2B92C629EFFAA8 /* testA.m4a */,
-				70399DC21277505DEB31AB05 /* welcome.m4a */,
 			);
 			path = Prompts;
 			sourceTree = "<group>";
@@ -314,18 +293,11 @@
 			files = (
 				0D5ECD9701F9C4BD7C0176A6 /* Assets.xcassets in Resources */,
 				97B99E572893287C262554B1 /* Configuration in Resources */,
-				D491A1912739F36C21345D6D /* again.m4a in Resources */,
-				C0BACF03E074D2A17748CCD7 /* ask.m4a in Resources */,
-				5CE3EE2E1406601445448D7C /* confirmAudio.m4a in Resources */,
-				1829CEA1FF8525FCC549D31E /* confirmVideo.m4a in Resources */,
-				3A15E39C3BD404AB681A7BDA /* goal.m4a in Resources */,
-				D9AA17BF3008520C1ED471AE /* help.m4a in Resources */,
-				40566326C8B6A4599C03218C /* items.m4a in Resources */,
-				5720EBD0B605C0D5A2B4A6E6 /* retry.m4a in Resources */,
-				002B208FCAF1AE65E9EA5E52 /* sample.m4a in Resources */,
+				A28F6DE3063D0E4A74F00A1F /* consent.m4a in Resources */,
+				657FCC1358FCC5A14405D299 /* intro.m4a in Resources */,
+				A73780E2C3B6BA446E9640DC /* ready.m4a in Resources */,
 				BC8B93B6B3A3DEE6A461CD8F /* stop.m4a in Resources */,
 				52EB9E64953C00915C92EA42 /* testA.m4a in Resources */,
-				B5280BE3544DA7EE5A0F4947 /* welcome.m4a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -439,7 +411,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_LANGUAGE = de;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -604,7 +576,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_LANGUAGE = de;
 				ENABLE_NS_ASSERTIONS = NO;
