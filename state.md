@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+19. Dezember 2026 · Build 2 ersetzt das frühere Journal durch die eingebettete Weltgraph DB. Die frühere Annahme eines zusätzlich nötigen Graphdienstes war falsch. Die Entscheidung für das Swift-Paket ermöglicht persönliche Angaben, Ortsbeziehungen und Quellen lokal auf dem iPhone. Die vorhandene Website und die getrennte ältere Test-App bleiben unverändert.
+
+1. Umgesetzt sind die [persönlichen Angaben und der Gerätewechsel](ios/README.md) mit expliziter Auswahl, Gültigkeit und Löschvorschau.
+2. Geprüft sind 14 Kerntests auf dem iPhone 16 Pro Max und im Simulator, darunter die [Fälle für Kapitel 6](ios/GEDAECHTNIS.md). Der signierte Build 2 ist auf dem Gerät installiert.
+3. Die [Produktabnahme](ios/ABNAHME.md) ist offen. Nutzerwirkung, VoiceOver und vollständiger Wechsel zwischen zwei Geräten sind nicht nachgewiesen. Es gab keinen öffentlichen Rollout.
+
+## Historischer Stand von Build 1
+
 19. Dezember 2026 · Der Bauauftrag zur nativen iPhone-App konkretisiert die bisherige Forschungsphase. Die Website und der geschlossene Interviewempfang bleiben unverändert.
 
 1. Umgesetzt ist eine [SwiftUI-Testfassung](ios/README.md) mit zwei direkten Einstiegen, lokalem Journal und optionalem Livezugang. Das Journal verbindet eigene Einträge über Ziel und Gültigkeit. Ein separater Graphdienst wäre für diese begrenzte Zuordnung zusätzlicher Betrieb.

@@ -38,6 +38,11 @@ import SwiftUI
       }
     }
   }
+  func interruptForMemoryChange() {
+    if listening != nil || synthesizer.isSpeaking || synthesizer.isPaused {
+      stop()
+    }
+  }
   func stop(announce: Bool = false) {
     generation = UUID()
     synthesizer.stopSpeaking(at: .immediate)

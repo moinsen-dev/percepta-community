@@ -2,8 +2,11 @@ import CoreLocation
 import Foundation
 import UIKit
 import UserNotifications
+import WeltgraphDB
 
 struct Journey: Codable, Equatable {
+  var placeID: UUID?
+  var detail: String?
   var destination = ""
   var via = ""
   var line = ""
@@ -11,8 +14,10 @@ struct Journey: Codable, Equatable {
   var anchor = ""
   var confirmed: Date?
   var paused = false
+  var title: String { [destination, detail ?? ""].filter { !$0.isEmpty }.joined(separator: ", ") }
   var brief: String {
-    [destination, via, line, direction].filter { !$0.isEmpty }.joined(separator: " · ")
+    [destination, detail ?? "", via, line, direction].filter { !$0.isEmpty }.joined(
+      separator: " · ")
   }
 }
 
@@ -22,6 +27,13 @@ struct Note: Codable, Identifiable, Equatable {
   var text: String
   var created = Date()
   var until: Date?
+  var placeID: UUID?
+  var detail: String?
+  var kind: Origin?
+  var sender: String?
+  var duration: DurationChoice?
+  var topic: String?
+  var focus: Focus?
   func applies(to place: String, on day: Date) -> Bool {
     self.place.cleaned.caseInsensitiveCompare(place.cleaned) == .orderedSame
       && (until ?? .distantFuture) > day
@@ -32,7 +44,7 @@ struct Item: Codable, Identifiable, Equatable {
   var name: String
   var done = false
 }
-struct Alarm: Codable, Identifiable {
+struct Alarm: Codable, Equatable, Identifiable {
   var id = UUID()
   var text: String
   var date: Date
@@ -60,7 +72,7 @@ struct Alarm: Codable, Identifiable {
 extension String {
   var cleaned: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
-struct Journal: Codable {
+struct Journal: Codable, Equatable {
   var trip = Journey()
   var notes = [Note]()
   var items = [Item]()
@@ -78,7 +90,10 @@ struct Journal: Codable {
     notes.removeAll { ($0.until ?? .distantFuture) <= now }
   }
   func currentNotes(at date: Date) -> [Note] {
-    notes.filter { $0.applies(to: trip.destination, on: date) }
+    notes.filter { note in
+      if let id = note.placeID { return trip.placeID == id && note.valid(date) }
+      return note.applies(to: trip.destination, on: date)
+    }
   }
 }
 enum SignCheck {
@@ -94,6 +109,9 @@ enum SignCheck {
 }
 @MainActor @Observable final class Book {
   var data = Journal()
+  var suggestion: Note?
+  var shoppingPlaceID: UUID?
+  var overrideShopping = false
   var last = ""
   var processing = false
   var error: String?
@@ -105,7 +123,15 @@ enum SignCheck {
     self.file = file
     if FileManager.default.fileExists(atPath: file.path) {
       do {
-        data = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
+        if try Data(contentsOf: file, options: .mappedIfSafe).starts(
+          with: Data("SQLite format 3".utf8))
+        {
+          data = try Graph.read(Database.openReadOnly(path: file.path))
+        } else {
+          data = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file))
+          data.identify()
+          try Graph.store(data, file: file)
+        }
         purge()
       } catch {
         locked = true
@@ -117,18 +143,17 @@ enum SignCheck {
   func purge() {
     let n = data.notes.count
     data.forgetExpired(.now)
-    if n != data.notes.count { save() }
+    if n != data.notes.count {
+      last = ""
+      voice.interruptForMemoryChange()
+      save()
+    }
   }
   @discardableResult func save() -> Bool {
     do {
       guard !locked else { throw CocoaError(.fileReadNoPermission) }
-      try FileManager.default.createDirectory(
-        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try JSONEncoder().encode(data).write(to: file, options: [.atomic, .completeFileProtection])
-      var local = file
-      var values = URLResourceValues()
-      values.isExcludedFromBackup = true
-      try local.setResourceValues(values)
+      data.identify()
+      try Graph.store(data, file: file)
       return true
     } catch {
       self.error = "Speichern fehlgeschlagen. Bitte Speicher und Zugriff prüfen."
@@ -146,9 +171,18 @@ enum SignCheck {
   func changeList(_ text: String, _ action: (inout Journal) -> Void) {
     undo = data.items
     action(&data)
-    update(data.quiet ? "OK" : text)
+    update(shortAnswers ? "OK" : text)
   }
   func endTrip() {
+    let trip = data.trip
+    if !trip.anchor.isEmpty
+      && !data.currentNotes(at: .now).contains(where: { $0.text == trip.anchor })
+    {
+      suggestion = Note(
+        place: trip.destination, text: trip.anchor, placeID: trip.placeID, detail: trip.detail,
+        topic: "Orientierungspunkt")
+    }
+    overrideShopping = false
     data.trip = Journey()
     for alarm in data.alarms.filter(\.journey) { cancel(alarm) }
     update("Reise beendet")

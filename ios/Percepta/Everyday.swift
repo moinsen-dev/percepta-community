@@ -8,6 +8,24 @@ struct Shopping: View {
   var body: some View {
     @Bindable var book = book
     List {
+      if !book.data.places.isEmpty {
+        Section("Einkaufsort") {
+          Picker("Ort", selection: $book.shoppingPlaceID) {
+            Text(
+              book.data.trip.paused || book.data.trip.placeID == nil
+                ? "Kein Ort" : "Reiseziel · " + book.data.trip.title
+            ).tag(nil as UUID?)
+            ForEach(book.data.places) { place in Text(place.title).tag(Optional(place.id)) }
+          }.onChange(of: book.shoppingPlaceID) { _, _ in book.overrideShopping = false }
+          if let id = book.activeShop {
+            if book.shoppingFocus != .normal { Text(book.shoppingFocus.rawValue) }
+            Toggle("Für diesen Einkauf ohne Vorgaben", isOn: $book.overrideShopping)
+            Button("Was weißt du über diesen Ort?") {
+              book.say(book.data.briefing(at: id, now: .now), force: true)
+            }
+          }
+        }
+      }
       Section("Artikel mit Komma trennen") {
         Entry("Artikel", $input).focused($entering)
         Button("Hinzufügen") {
@@ -53,91 +71,6 @@ struct Shopping: View {
   }
   private func remove(_ item: Item) {
     book.changeList("Entfernt") { $0.items.removeAll { $0.id == item.id } }
-  }
-}
-
-struct Notes: View {
-  @Environment(Book.self) var book
-  @State private var place = ""
-  @State private var text = ""
-  @State private var expires = false
-  @State private var date = Date.now.addingTimeInterval(86400)
-  @State private var editing: UUID?
-  @State private var filter = ""
-  @State private var deleting: Note?
-  var body: some View {
-    Form {
-      Section(editing == nil ? "Neue eigene Angabe" : "Angabe ändern") {
-        Entry("Ort oder Thema", $place)
-        Entry("Was soll ich behalten?", $text)
-        Toggle("Nach Ablauf automatisch löschen", isOn: $expires)
-        if expires { DatePicker("Gültig bis", selection: $date, in: Date.now...) }
-        Button("Speichern") {
-          let n = Note(
-            id: editing ?? UUID(), place: place.cleaned, text: text.cleaned,
-            until: expires ? date : nil)
-          book.data.notes.removeAll { $0.id == n.id }
-          book.data.notes.insert(n, at: 0)
-          book.update("Angabe gespeichert")
-          reset()
-        }.disabled(place.cleaned.isEmpty || text.cleaned.isEmpty || (expires && date <= .now))
-        if editing != nil { Button("Abbrechen") { reset() } }
-      }
-      Section("Eigene Angaben") {
-        Entry("Suchen", $filter)
-        TimelineView(.periodic(from: .now, by: 30)) { tick in
-          ForEach(
-            book.data.notes.filter { note in
-              (note.until ?? .distantFuture) > tick.date
-                && (filter.isEmpty
-                  || "\(note.place) \(note.text)".localizedStandardContains(filter))
-            }
-          ) { note in
-            VStack(alignment: .leading, spacing: 10) {
-              Text(note.place).font(.headline)
-              Text(note.text)
-              Text("Von dir · \(note.created.formatted())").font(.footnote)
-              if let end = note.until { Text("Bis \(end.formatted())") }
-              Button("Anhören") { book.say(note.text, force: true) }
-              Button("Ändern") {
-                editing = note.id
-                place = note.place
-                text = note.text
-                expires = note.until != nil
-                date = note.until ?? .now.addingTimeInterval(86400)
-                book.say("Oben im Formular bearbeiten")
-              }
-              Button("Vergessen", role: .destructive) { deleting = note }
-            }.buttonStyle(.borderless)
-          }
-        }
-      }
-    }.navigationTitle("Orte und Notizen")
-      .onAppear {
-        book.purge()
-        place = book.data.trip.destination
-      }
-      .alert(
-        "Diese Angabe löschen?",
-        isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-        presenting: deleting
-      ) { note in
-        Button("Löschen", role: .destructive) {
-          if editing == note.id { reset() }
-          book.data.notes.removeAll { $0.id == note.id }
-          book.update("Angabe gelöscht")
-        }
-        Button("Abbrechen", role: .cancel) {}
-      } message: {
-        Text($0.text)
-      }
-  }
-  func reset() {
-    editing = nil
-    text = ""
-    place = ""
-    expires = false
-    filter = ""
   }
 }
 

@@ -59,6 +59,7 @@ struct TripScreen: View {
   @State private var editing = false
   @State private var anchor = ""
   var body: some View {
+    @Bindable var bookBinding = book
     Form {
       Section {
         Label(
@@ -67,7 +68,19 @@ struct TripScreen: View {
       }
       if editing || book.data.trip.destination.isEmpty {
         Section("Reise planen") {
+          if !book.data.places.isEmpty {
+            Menu("Gespeicherten Ort auswählen") {
+              ForEach(book.data.places) { place in
+                Button(place.title) {
+                  draft.destination = place.name
+                  draft.detail = place.detail
+                  draft.placeID = place.id
+                }
+              }
+            }
+          }
           Entry("Ziel", $draft.destination)
+          Entry("Ortszusatz", Binding(get: { draft.detail ?? "" }, set: { draft.detail = $0 }))
           Entry("Zwischenhalt oder Eingang", $draft.via)
           Entry("Linie oder Zug", $draft.line)
           Entry("Fahrtrichtung", $draft.direction)
@@ -76,7 +89,12 @@ struct TripScreen: View {
           }
           Button("Reise speichern") {
             draft.destination = draft.destination.cleaned
-            if book.data.trip.destination != draft.destination {
+            draft.detail = draft.detail?.cleaned
+            draft.placeID = book.data.matching(draft.destination, detail: draft.detail ?? "")?.id
+            if book.data.trip.destination != draft.destination
+              || book.data.trip.detail != draft.detail
+            {
+              book.overrideShopping = false
               locator.result = ""
               draft.anchor = ""
               draft.confirmed = nil
@@ -105,7 +123,9 @@ struct TripScreen: View {
           }
           if !trip.paused {
             if let url = URL(string: "https://maps.apple.com/")?.appending(queryItems: [
-              URLQueryItem(name: "daddr", value: trip.destination)
+              URLQueryItem(
+                name: "daddr",
+                value: [trip.destination, trip.detail ?? ""].joined(separator: " ").cleaned)
             ]) {
               Link("Ziel an Apple Karten übergeben", destination: url)
             }
@@ -145,10 +165,15 @@ struct TripScreen: View {
             anchor = ""
           }.disabled(anchor.cleaned.isEmpty)
         }
-        Section("Eigene Hinweise zum Ziel") {
+        Section("Wissen zum Ziel") {
+          if let id = trip.placeID {
+            Button("Was weißt du über diesen Ort?") {
+              book.say(book.data.briefing(at: id, now: .now, plan: trip.via), force: true)
+            }
+          }
           TimelineView(.periodic(from: .now, by: 30)) { tick in
             ForEach(book.data.currentNotes(at: tick.date)) { note in
-              Text("\(note.text) · \(note.created.formatted(date:.numeric,time:.omitted))")
+              Text(note.summary)
             }
           }
           Row("Angaben verwalten", "bookmark", .notes)
@@ -156,6 +181,16 @@ struct TripScreen: View {
         Button("Reise beenden", role: .destructive) { confirmEnd = true }
       }
     }.navigationTitle("Unterwegs")
+      .sheet(item: $bookBinding.suggestion) { note in
+        NavigationStack {
+          MemoryEditor(draft: note)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button("Verwerfen") { book.suggestion = nil }
+              }
+            }
+        }
+      }
       .onDisappear {
         locator.callback = nil
         locator.busy = false

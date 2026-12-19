@@ -19,6 +19,10 @@ import XCTest
     let button = app.buttons.matching(
       NSPredicate(format: "label CONTAINS[c] %@ OR identifier == %@", text, text)
     ).firstMatch
+    for _ in 0..<4 {
+      if button.waitForExistence(timeout: 1) && button.isHittable { break }
+      app.swipeUp()
+    }
     guard button.waitForExistence(timeout: 4) else {
       XCTFail("Fehlt: \(text)")
       return
@@ -36,6 +40,50 @@ import XCTest
     tap("Unterwegs")
     XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 4))
     shot("Reise mit großer Schrift")
+  }
+  func testCreateMemory() {
+    launch()
+    tap("Orte und Notizen")
+    tap("Neue Erinnerung")
+    let place = app.textFields["Ort"]
+    XCTAssertTrue(place.waitForExistence(timeout: 4))
+    place.tap()
+    place.typeText("Haus")
+    let note = app.textFields["Notiz"]
+    if !note.exists { app.swipeUp() }
+    note.tap()
+    note.typeText("Rampe")
+    app.swipeUp()
+    tap("Speichern")
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS 'Rampe'")).firstMatch
+        .waitForExistence(timeout: 5))
+  }
+  func testMemory() {
+    launch("memory")
+    shot("Start mit Erinnerung")
+    tap("Orte und Notizen")
+    shot("Wissen")
+    tap("Neue Erinnerung")
+    shot("Eintragen")
+    app.swipeUp()
+    shot("Gültigkeit")
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Gerätewechsel")
+    shot("Gerätewechsel")
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Klingel links")
+    shot("Quelle")
+    tap("Woher weißt du das?")
+    XCTAssertTrue(app.buttons["Letzte Ansage"].waitForExistence(timeout: 4))
+    app.navigationBars.buttons.firstMatch.tap()
+    tap("Vergiss diesen Ort")
+    shot("Löschvorschau")
+    tap("Ort vergessen und Reise beenden")
+    app.alerts.buttons["Löschen"].tap()
+    XCTAssertTrue(
+      app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Du bestimmst'")).firstMatch
+        .waitForExistence(timeout: 4))
   }
   func testTrip() {
     launch()

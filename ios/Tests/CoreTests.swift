@@ -58,7 +58,7 @@ final class CoreTests: XCTestCase {
     XCTAssertEqual(book.undo?.map(\.done), [false, false, false])
     let copy = Book(file: file)
     XCTAssertEqual(copy.data.items.map(\.name), ["Brot", "Käse", "Milch"])
-    XCTAssertTrue(copy.data.items[1].done)
+    XCTAssertEqual(copy.data.items.last(where: { $0.name == "Käse" })?.done, true)
     XCTAssertEqual(copy.data.currentNotes(at: .now).count, 1)
     copy.data.notes = []
     XCTAssertTrue(copy.save())

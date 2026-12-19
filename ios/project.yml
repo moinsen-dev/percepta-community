@@ -4,6 +4,8 @@ options:
     iOS: "18.0"
   developmentLanguage: de
 packages:
+  WeltgraphDB:
+    path: Dependencies/WeltgraphDB
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
     exactVersion: 159.0.0
@@ -13,7 +15,7 @@ settings:
   GENERATE_INFOPLIST_FILE: YES
   DEVELOPMENT_LANGUAGE: de
   MARKETING_VERSION: 1.0.0
-  CURRENT_PROJECT_VERSION: 1
+  CURRENT_PROJECT_VERSION: 2
   SUPPORTS_MACCATALYST: NO
 targets:
   Percepta:
@@ -22,11 +24,13 @@ targets:
     sources: [Percepta]
     dependencies:
       - package: WebRTC
+      - package: WeltgraphDB
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: dev.moinsen.percepta.community
       TARGETED_DEVICE_FAMILY: "1"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Percepta kann deinen Standort auf Wunsch einmalig für einen Orientierungspunkt verwenden.
+      INFOPLIST_KEY_NSMotionUsageDescription: Percepta verwirft nach deutlichen Bewegungen veraltete Kameraaufnahmen.
       INFOPLIST_KEY_NSCameraUsageDescription: Percepta liest Bilder lokal. Nur freigegebene Livehilfe überträgt Kamerabilder.
       INFOPLIST_KEY_NSMicrophoneUsageDescription: Für dein Diktat oder eine von dir gestartete Livehilfe.
       INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Percepta erkennt deine Sprache auf diesem iPhone.

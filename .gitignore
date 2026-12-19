@@ -16,3 +16,4 @@ worker/configuration.d.ts
 xcuserdata/
 *.xcuserstate
 ios/LiveServer/*.sqlite*
+ios/Dependencies/

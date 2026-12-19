@@ -6,7 +6,7 @@
 
 ## Aktueller Stand / Current status
 
-19. Dezember 2026 · [Native iPhone-Testfassung](ios/README.md) mit lokalem Lesen, Reiseplanung, Einkauf, Notizen und Erinnerungen. Der [Abnahmebericht](ios/ABNAHME.md) hält Praxistests und Livebetrieb getrennt fest.
+19. Dezember 2026 · [Native iPhone-Testfassung](ios/README.md) mit lokalem Lesen, Reiseplanung, Einkauf und [persönlichem Wissen in der Weltgraph DB](ios/GEDAECHTNIS.md). Der [Abnahmebericht](ios/ABNAHME.md) hält Praxistests und Livebetrieb getrennt fest.
 
 19 December 2026 · The [native iPhone test build](ios/README.md) is in German. It has not been cleared for independent navigation or released to the App Store.
 

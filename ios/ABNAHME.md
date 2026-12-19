@@ -7,7 +7,11 @@ Bauumfang vom 19. Dezember 2026. Abnahme je Fähigkeit, keine pauschale Navigati
 3. Kosten. Livevideo erst nach Zustimmung und serverseitiger Reservierung. Stopp, Fehler und doppelte Abrechnung testen.
 4. App. Simulatorlauf mit großen Schriften, Neustart und Ausfall, Gerätebuild und echte Hardware getrennt dokumentieren. Keine Freigabe allein nach erfolgreichem Build.
 
-## Entscheidung vom 19. Dezember 2026
+## Build 2 · 19. Dezember 2026
+
+[Kapitel 6 und Weltgraph DB](GEDAECHTNIS.md) dokumentiert die Migration, persönliche Einstellungen, die Konflikt- und Löschtests und die Grenzen der Prüfung. Die frühere Angabe zur reinen Namenszuordnung ist überholt. Die unten aufgeführten offenen Produktkriterien gelten weiter.
+
+## Build 1 · Entscheidung vom 19. Dezember 2026
 
 **Installierbare Testfassung. Die Freigabe zur Alltagsnutzung bleibt offen.** Erfolgreiche Tests belegen nur den jeweils genannten Umfang. [Startanleitung](README.md)
 

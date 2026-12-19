@@ -8,6 +8,14 @@ import SwiftUI
       if ProcessInfo.processInfo.arguments.contains("-perceptaUITest") {
         let test = Book(file: URL.temporaryDirectory.appending(path: UUID().uuidString))
         test.data.automatic = false
+        if ProcessInfo.processInfo.arguments.contains("memory") {
+          test.data.trip.destination = "Gemeindehaus"
+          test.data.trip.detail = "Nord"
+          _ = test.remember([
+            Note(place: "Gemeindehaus", text: "Klingel links", detail: "Nord", topic: "Eingang")
+          ])
+          test.last = ""
+        }
         _book = State(initialValue: test)
         return
       }
@@ -20,6 +28,13 @@ import SwiftUI
       Home()
         .environment(book)
         .tint(Color.accent)
+        .task(id: book.data.notes.compactMap(\.until).min()) {
+          guard let due = book.data.notes.compactMap(\.until).min() else { return }
+          do {
+            try await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+            book.purge()
+          } catch {}
+        }
         .onChange(of: phase) { _, value in
           if value == .active { book.purge() }
           if value == .background {
@@ -72,7 +87,7 @@ struct Home: View {
               path.append(.trip)
             } label: {
               Label(
-                "Fortsetzen · \(book.data.trip.destination)", systemImage: "arrow.turn.down.right"
+                "Fortsetzen · \(book.data.trip.title)", systemImage: "arrow.turn.down.right"
               )
               .font(.headline).frame(minHeight: 48)
             }
@@ -110,7 +125,7 @@ struct Home: View {
         case .notes: Notes()
         case .alerts: Alarms()
         case .audio: SettingsScreen()
-        case .read: Reader()
+        case .read: Reader(shopping: path.dropLast().last == .list)
         case .live: LiveScreen()
         }
       }
@@ -156,7 +171,11 @@ struct Home: View {
     } message: {
       Text(book.error ?? book.voice.problem ?? "")
     }
-    .onChange(of: path) { _, _ in
+    .onChange(of: path) { _, path in
+      if !path.contains(.list) {
+        book.shoppingPlaceID = nil
+        book.overrideShopping = false
+      }
       book.voice.stop()
       book.last = ""
     }
