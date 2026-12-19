@@ -42,7 +42,8 @@ import SwiftUI
     }
     Task {
       let p = try? await CLGeocoder().reverseGeocodeLocation(point).first
-      let whereAt = [p?.thoroughfare, p?.locality].compactMap { $0 }.joined(separator: ", ")
+      let whereAt = [p?.thoroughfare, p?.subThoroughfare, p?.locality].compactMap { $0 }.joined(
+        separator: ", ")
       finish(
         whereAt.isEmpty
           ? "Adresse nicht verfügbar."
@@ -79,11 +80,16 @@ struct TripScreen: View {
               }
             }
           }
-          Entry("Ziel", $draft.destination)
-          Entry("Ortszusatz", Binding(get: { draft.detail ?? "" }, set: { draft.detail = $0 }))
-          Entry("Zwischenhalt oder Eingang", $draft.via)
-          Entry("Linie oder Zug", $draft.line)
-          Entry("Fahrtrichtung", $draft.direction)
+          Text(
+            "Nur das Ziel ist erforderlich. Ein Ortszusatz wie Nord unterscheidet gleichnamige Ziele."
+          ).font(.subheadline)
+          Entry("Ziel", $draft.destination, titled: true)
+          Entry(
+            "Ortszusatz", Binding(get: { draft.detail ?? "" }, set: { draft.detail = $0 }),
+            titled: true)
+          Entry("Zwischenhalt oder Eingang", $draft.via, titled: true)
+          Entry("Linie oder Zug", $draft.line, titled: true)
+          Entry("Fahrtrichtung", $draft.direction, titled: true)
           if editing && book.data.alarms.contains(where: { $0.journey }) {
             Text("Reisewecker bleiben beim Ändern erhalten. Bitte prüfe die Zeiten.")
           }
@@ -180,31 +186,34 @@ struct TripScreen: View {
         }
         Button("Reise beenden", role: .destructive) { confirmEnd = true }
       }
-    }.navigationTitle("Unterwegs")
-      .sheet(item: $bookBinding.suggestion) { note in
-        NavigationStack {
-          MemoryEditor(draft: note)
-            .toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                Button("Verwerfen") { book.suggestion = nil }
-              }
+    }
+    // A long form can leave the saved destination above the visible area.
+    .id(editing || book.data.trip.destination.isEmpty)
+    .navigationTitle("Unterwegs")
+    .sheet(item: $bookBinding.suggestion) { note in
+      NavigationStack {
+        MemoryEditor(draft: note)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Verwerfen") { book.suggestion = nil }
             }
-        }
+          }
       }
-      .onDisappear {
+    }
+    .onDisappear {
+      locator.callback = nil
+      locator.busy = false
+    }
+    .alert("Reise und zugehörige Zeitpläne löschen?", isPresented: $confirmEnd) {
+      Button("Beenden", role: .destructive) {
         locator.callback = nil
         locator.busy = false
+        book.endTrip()
+        draft = Journey()
+        anchor = ""
+        locator.result = ""
       }
-      .alert("Reise und zugehörige Zeitpläne löschen?", isPresented: $confirmEnd) {
-        Button("Beenden", role: .destructive) {
-          locator.callback = nil
-          locator.busy = false
-          book.endTrip()
-          draft = Journey()
-          anchor = ""
-          locator.result = ""
-        }
-        Button("Abbrechen", role: .cancel) {}
-      }
+      Button("Abbrechen", role: .cancel) {}
+    }
   }
 }

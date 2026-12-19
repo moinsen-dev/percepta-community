@@ -2,7 +2,22 @@ import AVFoundation
 import Speech
 import SwiftUI
 
-@MainActor @Observable final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+@MainActor @Observable
+final class Voice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+  nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    Task { @MainActor in
+      guard self.clip === player else { return }
+      self.clip = nil
+      if !self.inDialog && self.listening == nil && !self.synthesizer.isSpeaking {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      }
+    }
+  }
+  private var clip: AVAudioPlayer?
+  var speaking: Bool { (clip?.isPlaying ?? false) || synthesizer.isSpeaking }
+  var routeLost: (() -> Void)?
+  var needsApproval = false
+  var inDialog = false
   private let synthesizer = AVSpeechSynthesizer()
   private let engine = AVAudioEngine()
   private var task: SFSpeechRecognitionTask?
@@ -25,6 +40,8 @@ import SwiftUI
         == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
     else { return }
     Task { @MainActor in
+      self.needsApproval = true
+      self.routeLost?()
       self.stop()
       self.problem = "Audiogerät getrennt. Bitte die Ausgabe prüfen und erneut vorlesen lassen."
     }
@@ -33,7 +50,7 @@ import SwiftUI
     _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
   ) {
     Task { @MainActor in
-      if !self.synthesizer.isSpeaking && self.listening == nil {
+      if !self.speaking && self.listening == nil && !self.inDialog {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
       }
     }
@@ -45,10 +62,17 @@ import SwiftUI
   }
   func stop(announce: Bool = false) {
     generation = UUID()
+    clip?.stop()
+    clip = nil
     synthesizer.stopSpeaking(at: .immediate)
     if announce && UIAccessibility.isVoiceOverRunning {
       UIAccessibility.post(notification: .announcement, argument: "Stopp")
     }
+    endInput()
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+  private func endInput() {
+    generation = UUID()
     if installed {
       engine.stop()
       engine.inputNode.removeTap(onBus: 0)
@@ -59,18 +83,26 @@ import SwiftUI
     task?.cancel()
     task = nil
     listening = nil
-    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
-  func speak(_ text: String, rate: Float, speaker: Bool) {
+  func speak(_ text: String, rate: Float, speaker: Bool, prompt: String? = nil) {
+    guard !needsApproval else { return }
     if listening != nil { stop() }
+    clip?.stop()
+    clip = nil
     synthesizer.stopSpeaking(at: .immediate)
-    if UIAccessibility.isVoiceOverRunning {
+    if UIAccessibility.isVoiceOverRunning && !inDialog && prompt == nil {
       UIAccessibility.post(notification: .announcement, argument: text)
       return
     }
     let audio = AVAudioSession.sharedInstance()
     do {
-      if speaker {
+      if inDialog {
+        try audio.setCategory(
+          .playAndRecord, mode: .voiceChat,
+          options: [.allowBluetoothHFP, .defaultToSpeaker, .duckOthers])
+        try audio.setActive(true)
+        if speaker { try audio.overrideOutputAudioPort(.speaker) }
+      } else if speaker {
         try audio.setCategory(
           .playAndRecord, mode: .default, options: [.defaultToSpeaker, .duckOthers])
         try audio.setActive(true)
@@ -83,20 +115,48 @@ import SwiftUI
       problem = "Audioausgabe nicht verfügbar. Bitte Ausgabegerät prüfen."
       return
     }
+    if let prompt, let url = Bundle.main.url(forResource: prompt, withExtension: "m4a"),
+      let player = try? AVAudioPlayer(contentsOf: url)
+    {
+      player.delegate = self
+      clip = player
+      player.enableRate = true
+      player.rate = max(0.75, min(1.35, rate / 0.48))
+      if player.play() { return }
+    }
     let line = AVSpeechUtterance(string: text)
-    line.voice = AVSpeechSynthesisVoice(language: "de-DE")
+    line.voice =
+      AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "de-DE" }.max(by: {
+        $0.quality.rawValue < $1.quality.rawValue
+      }) ?? AVSpeechSynthesisVoice(language: "de-DE")
     line.rate = rate
     synthesizer.speak(line)
   }
-  func dictate(_ id: UUID, set: @escaping (String) -> Void) async {
+  func dictate(
+    _ id: UUID, dialog: Bool = false, interruptOnly: Bool = false, onReady: (() -> Void)? = nil,
+    set: @escaping (String) -> Void
+  ) async {
     if listening == id {
       stop()
       return
     }
-    stop()
+    if interruptOnly {
+      guard AVAudioApplication.shared.recordPermission == .granted,
+        SFSpeechRecognizer.authorizationStatus() == .authorized
+      else { return }
+    } else {
+      stop()
+    }
     let current = generation
     listening = id
     let accepted = await AVAudioApplication.requestRecordPermission()
+    guard accepted, generation == current else {
+      if generation == current {
+        stop()
+        problem = "Mikrofon gesperrt. Bitte Zugriff erlauben."
+      }
+      return
+    }
     let status = await withCheckedContinuation { continuation in
       SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
     }
@@ -113,14 +173,22 @@ import SwiftUI
     do {
       let session = AVAudioSession.sharedInstance()
       try session.setCategory(
-        .playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .duckOthers])
+        .playAndRecord, mode: dialog ? .voiceChat : .measurement,
+        options: [.allowBluetoothHFP, .defaultToSpeaker, .duckOthers])
       try session.setActive(true)
       let input = engine.inputNode
+      if dialog && !input.isVoiceProcessingEnabled { try? input.setVoiceProcessingEnabled(true) }
       let format = input.outputFormat(forBus: 0)
       guard format.sampleRate > 0 && format.channelCount > 0 else {
         throw CocoaError(.featureUnsupported)
       }
       let req = SFSpeechAudioBufferRecognitionRequest()
+      if dialog {
+        req.contextualStrings = [
+          "Percepta", "Livegespräch", "Livehilfe", "Live starten", "Stopp", "Einkaufsliste",
+          "Orientierungspunkt", "Wiederholen", "Guthaben", "Vorlesen",
+        ]
+      }
       req.requiresOnDeviceRecognition = true
       req.shouldReportPartialResults = true
       request = req
@@ -133,7 +201,11 @@ import SwiftUI
         Task { @MainActor in
           guard current == self.generation else { return }
           if let words { set(words) }
-          if done {
+          if done && self.generation == current {
+            if interruptOnly {
+              self.endInput()
+              return
+            }
             self.stop()
             if error != nil && words == nil {
               self.problem = "Diktat beendet. Bitte Eingabe prüfen."
@@ -142,10 +214,15 @@ import SwiftUI
         }
       }
       try engine.start()
-      try await Task.sleep(for: .seconds(25))
-      if current == generation { stop() }
+      onReady?()
+      try await Task.sleep(for: .seconds(dialog ? 50 : 25))
+      if current == generation { if interruptOnly { endInput() } else { stop() } }
     } catch {
       if current == generation {
+        if interruptOnly {
+          endInput()
+          return
+        }
         stop()
         problem = "Mikrofon nicht verfügbar. Bitte tippen."
       }
@@ -158,16 +235,24 @@ struct Entry: View {
   let label: String
   @Binding var text: String
   @State private var key = UUID()
-  init(_ label: String, _ text: Binding<String>) {
+  let titled: Bool
+  init(_ label: String, _ text: Binding<String>, titled: Bool = false) {
+    self.titled = titled
     self.label = label
     _text = text
   }
   var body: some View {
     let active = book.voice.listening == key
     HStack {
-      TextField(label, text: $text, axis: .vertical)
-        .accessibilityLabel(label)
-        .frame(minHeight: 48)
+      VStack(alignment: .leading) {
+        if titled {
+          Text(label).font(.headline).fixedSize(horizontal: false, vertical: true)
+            .accessibilityHidden(true)
+        }
+        TextField(titled ? "Eingabe" : label, text: $text, axis: .vertical)
+          .accessibilityLabel(label)
+          .frame(minHeight: 48)
+      }
       Button {
         Task { await book.voice.dictate(key) { text = $0 } }
       } label: {

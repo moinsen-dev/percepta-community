@@ -7,6 +7,10 @@ Bauumfang vom 19. Dezember 2026. Abnahme je Fähigkeit, keine pauschale Navigati
 3. Kosten. Livevideo erst nach Zustimmung und serverseitiger Reservierung. Stopp, Fehler und doppelte Abrechnung testen.
 4. App. Simulatorlauf mit großen Schriften, Neustart und Ausfall, Gerätebuild und echte Hardware getrennt dokumentieren. Keine Freigabe allein nach erfolgreichem Build.
 
+## Build 3 · 19. Dezember 2026
+
+[Sprachdialog und Live-Nachweise](SPRACHABNAHME.md) ergänzen die nachstehenden historischen Stände. Das frühere Kriterium „Ansage hörbar“ reicht für eine Aufgabe ohne Sicht nicht aus. Einstieg, Rückfrage, Ausführung, Fehler, Rücknahme und Ende müssen bei abgedecktem Display gelingen. Eine gestellte Sprachaufnahme ersetzt kein Livegespräch. Ein erfolgreicher WebRTC-Verbindungsaufbau ersetzt keinen empfangenen Ton. Die Messreihen unter „Verbindliche Abnahme“ bleiben offen.
+
 ## Build 2 · 19. Dezember 2026
 
 [Kapitel 6 und Weltgraph DB](GEDAECHTNIS.md) dokumentiert die Migration, persönliche Einstellungen, die Konflikt- und Löschtests und die Grenzen der Prüfung. Die frühere Angabe zur reinen Namenszuordnung ist überholt. Die unten aufgeführten offenen Produktkriterien gelten weiter.

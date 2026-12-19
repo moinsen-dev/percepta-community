@@ -108,6 +108,7 @@ enum SignCheck {
   }
 }
 @MainActor @Observable final class Book {
+  @ObservationIgnored lazy var dialog = Conversation(book: self)
   var data = Journal()
   var suggestion: Note?
   var shoppingPlaceID: UUID?
@@ -146,6 +147,11 @@ enum SignCheck {
     if n != data.notes.count {
       last = ""
       voice.interruptForMemoryChange()
+      if dialog.active {
+        dialog.current = nil
+        dialog.step = .idle
+        dialog.say("Angabe abgelaufen. Rufe Ortswissen neu ab.")
+      }
       save()
     }
   }
@@ -163,7 +169,9 @@ enum SignCheck {
   func say(_ text: String, force: Bool = false) {
     last = text
     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-    if data.automatic || force { voice.speak(text, rate: data.rate, speaker: data.speaker) }
+    if !dialog.active && (data.automatic || force) {
+      voice.speak(text, rate: data.rate, speaker: data.speaker)
+    }
   }
   func update(_ text: String) {
     if save() { say(text) }

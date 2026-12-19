@@ -2,6 +2,10 @@
 
 Deutsche Testfassung für iPhone ab iOS 18. Die App startet ohne Anmeldung. [Prüfstand und Einsatzgrenzen](ABNAHME.md) gelten auch für signierte Builds. Die App gibt keine Verkehrssituation frei.
 
+## Per Sprache starten
+
+Beim ersten Öffnen erklärt eine Startansage die Bedienung. In der App mit zwei Fingern einmal tippen, mit VoiceOver zweimal. Alternativ den Siri-Kurzbefehl „Sprich mit Percepta“ verwenden. Nach dem Signal „Hilfe“, „Lesebeispiel“ oder „Einkaufsliste“ sagen. Für das kostenpflichtige Gespräch „Livegespräch“ sagen und die Freigabe anhören. Nur „Live starten“ schaltet die Übertragung im Sprachdialog ein. [Sprachbefehle, Grenzen und reale Tests](SPRACHABNAHME.md).
+
 ## Direkt ausprobieren
 
 1. **Vorlesen → Beispielkarte lesen.** Das iPhone erzeugt ein Bild mit einer Speisekarte und liest es mit Vision. Eine Zeile antippen oder den ganzen Text hören. „Bild und Ergebnis verwerfen“ entfernt die aktuelle Ansicht.
@@ -31,13 +35,15 @@ Die UI-Tests verwenden ausschließlich im Debug-Build eine eigene temporäre Wel
 - Reise, Notizen, Liste und Einstellungen liegen in einer lokalen Weltgraph-Datenbank mit iOS-Dateischutz und Backup-Ausschluss. Beim ersten Start prüft Percepta das alte Journal, weist Ortskennungen zu und ersetzt es erst nach einem vollständigen Lesevergleich. Der bestehende Dateiname percepta.json bleibt aus Gründen der atomaren Umstellung erhalten. Der Inhalt ist eine Weltgraph-Datenbank. Jeder Speichervorgang erstellt aus dem aktuellen Zustand einen neuen Graphen im Arbeitsspeicher, überprüft die exportierte Datei und ersetzt den bisherigen Bestand. Das entfernt auch veraltete Suchdaten. Der Aufwand wächst mit der Zahl der Einträge. Sehr große Bestände wurden nicht vermessen.
 - Vision verarbeitet Einzelbilder lokal. Die App speichert die Aufnahme nicht in der Datenbank. Beim Auswählen eines bestehenden Fotos kann iOS das Original aus iCloud beziehen. Das Diktat verlangt lokale Spracherkennung. Ohne installiertes Sprachmodell bleibt die Tastatur. Bildfragen benötigen ein verfügbares bildfähiges Apple-Modell ab iOS 27.
 - Die Adressabfrage verwendet auf Wunsch Apple-Dienste. Die Übergabe an Karten enthält das Ziel. Es gibt keinen automatischen Fahrplanabruf. Erinnerungen sind lokale Mitteilungen mit neutraler Vorschau.
-- Die optionale Livehilfe hat keinen voreingestellten Server. Wer ein Zeitkonto prüft, sendet den Zugangscode an den eingegebenen Betreiber. Nur dessen vertrauenswürdige HTTPS-Adresse verwenden. Nach Zustimmung wird ein neues Bild- und Tonsignal über WebRTC an OpenAI übertragen. Der Server vermittelt die Sitzung. Bilder aus der Leseansicht und persönliche Erinnerungen gehören nicht zum Aufruf.
+- Der öffentliche Quellstand enthält keine Serveradresse. Eine Testinstallation kann einen privaten Zugang enthalten. Wer ein Zeitkonto prüft, sendet den Zugangscode an den eingegebenen Betreiber. Nur dessen vertrauenswürdige HTTPS-Adresse verwenden. Nach Zustimmung wird Ton und ausschließlich bei gewählter Kamera ein neues Bildsignal über WebRTC an OpenAI übertragen. Der Dialog wertet Eingabetranskripte von Live für Stopp und Rückkehr zur lokalen Bedienung aus. Der Server vermittelt die Sitzung. Bilder aus der Leseansicht und persönliche Erinnerungen gehören nicht zum Aufruf.
 
 ## Optionaler Testserver für ein Zeitkonto
 
 `LiveServer/server.js` bindet an 127.0.0.1, Port 8092. Ein Betreiber stellt für einen Gerätetest einen abgesicherten HTTPS-Zugang bereit. Ein Prozess mit eigener Datenbank entspricht einem gemeinsamen Konto. Keine Mandantenverwaltung. Keine privaten Schlüssel in App oder Git.
 
 Die Laufzeitumgebung stellt `OPENAI_API_KEY`, einen unabhängigen zufälligen `PERCEPTA_PASS` mit mindestens 24 Zeichen, das Gesamtbudget `PERCEPTA_SECONDS` und einen dauerhaften Pfad `PERCEPTA_DATABASE` außerhalb des Projekts bereit. Start im Ordner LiveServer mit `npm start`. Nur der Betreiber hält den API-Schlüssel. Ein echter Aufruf kann Gebühren verursachen.
+
+Für eine private Geräteinstallation kann statt des Zugangscodes die Umgebungsvariable `PERCEPTA_TAILNET_OWNER` den vom lokalen Tailscale-Serve-Proxy bestätigten Anmeldenamen festlegen. Diese Variante setzt einen vertrauenswürdigen Rechner und einen exklusiven lokalen Proxy voraus, der eingehende Identitätsheader selbst setzt. Keine öffentliche Weiterleitung. Den Ursprung als private HTTPS-Adresse mit Endung .ts.net in `Percepta/Configuration/PrivateEndpoint.txt` hinterlegen und neu bauen. Diese Datei ist lokal und enthält keine Schlüssel. Das iPhone benötigt Zugang zum selben privaten Netz und zum laufenden Vermittler. Ein Ausfall deaktiviert nur Live.
 
 GET /balance meldet verbleibende Sekunden und offene Abrechnung. POST /start reserviert vor dem Verbindungsaufbau. POST /stop fordert das Ende an. Der Server begrenzt die Laufzeit zusätzlich. Erst der Endbeleg gibt nicht genutzte Sekunden frei. Fehlt er, bleibt das Konto bis zur Klärung gesperrt. Die Reservierung begrenzt die Kontobelastung. Eine abweichende Anbieterrechnung ist separat zu prüfen. Keine automatische Nachzahlung oder erneute Verbindung.
 

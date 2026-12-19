@@ -141,4 +141,18 @@ import XCTest
       app.navigationBars.buttons.firstMatch.tap()
     }
   }
+
+  func testSpokenEntry() {
+    launch()
+    let button = app.buttons["Mit Percepta sprechen"]
+    XCTAssertTrue(button.waitForExistence(timeout: 4))
+    button.tap()
+    XCTAssertTrue(app.buttons["Stopp"].waitForExistence(timeout: 4))
+    shot("Sprachmodus")
+    app.staticTexts["Sprachmodus"].twoFingerTap()
+    XCTAssertTrue(button.waitForExistence(timeout: 4))
+    app.staticTexts["Was möchtest du tun?"].twoFingerTap()
+    XCTAssertTrue(app.buttons["Stopp"].waitForExistence(timeout: 4))
+    app.buttons["Stopp"].tap()
+  }
 }

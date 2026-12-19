@@ -5,6 +5,7 @@ import { Ledger } from "./ledger.js";
 
 export function service({
   key,
+  owner,
   pass,
   limit,
   file,
@@ -12,7 +13,7 @@ export function service({
     new WebSocket(url, { headers, handshakeTimeout: 8000 }),
   create = fetch,
 }) {
-  if (!key || !pass || pass.length < 24)
+  if (!key || (!owner && (!pass || pass.length < 24)))
     throw Error("Missing provider credential or access pass");
   const ledger = new Ledger(file, Number(limit));
   const auth = { Authorization: "Bearer " + key };
@@ -54,6 +55,8 @@ export function service({
           stop();
           return;
         }
+        if (event.type === "error")
+          console.warn("Live error", event.error?.code);
         if (event.type === "session.closed") {
           if (
             Number.isFinite(event.usage?.seconds) &&
@@ -96,9 +99,14 @@ export function service({
       res.end(JSON.stringify(data));
     }
     const supplied = Buffer.from(req.headers.authorization || "");
+    // Only behind local Tailscale Serve, which sets the authenticated identity.
     if (
-      supplied.length !== expected.length ||
-      !timingSafeEqual(supplied, expected)
+      owner
+        ? req.headers["tailscale-user-login"] !== owner ||
+          req.headers.origin ||
+          req.headers["x-percepta"] !== "ios"
+        : supplied.length !== expected.length ||
+          !timingSafeEqual(supplied, expected)
     )
       return send(401);
     if (req.method === "GET" && req.url === "/balance")
@@ -125,6 +133,7 @@ export function service({
     )
       return send(400);
     const { id, seconds, sdp } = data;
+    const video = data.video !== false;
     if (req.url === "/stop") {
       if (starting.has(id)) starting.set(id, true);
       else active.get(id)?.();
@@ -133,7 +142,7 @@ export function service({
     if (
       req.url !== "/start" ||
       typeof sdp !== "string" ||
-      !sdp.includes("m=video") ||
+      video !== sdp.includes("m=video") ||
       !sdp.includes("m=audio")
     )
       return send(400);
@@ -148,12 +157,49 @@ export function service({
         method: "POST",
         headers: { ...auth, "Content-Type": "application/json" },
         body: JSON.stringify({
-          session: { model: "gpt-live-1.2", instructions: system },
+          session: {
+            model: "gpt-live-1.2",
+            audio: {
+              output: {
+                voice: ["juni", "flitz", "nuri"].includes(data.voice)
+                  ? data.voice
+                  : "nuri",
+              },
+            },
+            instructions:
+              (video
+                ? system
+                : "Du bist Percepta, eine deutschsprachige Sprachassistenz. Antworte knapp und natürlich. Kamera aus. Keine Bildaussagen. Hilf bei Alltagsfragen und Formulierungen.") +
+              " Keine Verkehrs- oder Sicherheitsfreigaben. Du kannst keine Aktionen ausführen. Für lokale App-Aufgaben bitte darum, zuerst Live beenden zu sagen. Behaupte niemals, etwas gespeichert zu haben.",
+            input: [
+              {
+                type: "message",
+                role: "developer",
+                content: [
+                  {
+                    type: "input_text",
+                    text: video
+                      ? "Beginne sofort auf Deutsch: Hier ist Percepta live mit Kamera. Was soll ich dir zeigen oder vorlesen? Warte dann."
+                      : "Beginne sofort auf Deutsch: Hallo, hier ist Percepta live. Die Kamera ist aus. Wie kann ich dir helfen? Warte dann.",
+                  },
+                ],
+              },
+            ],
+            store: false,
+            delegation: { type: "client" },
+          },
           transport: { type: "webrtc", sdp },
         }),
         signal: AbortSignal.timeout(13000),
       });
       if (!reply.ok) {
+        const info = await reply.json().catch(() => ({}));
+        console.warn(
+          "Live HTTP",
+          reply.status,
+          info?.error?.code,
+          info?.error?.param,
+        );
         ledger.finish(id, 0);
         return send(502);
       }
@@ -166,7 +212,8 @@ export function service({
         active.get(id)?.();
         return send(503);
       } else send(200, { sdp: result.transport.sdp });
-    } catch {
+    } catch (e) {
+      console.warn("Live failed", e.name);
       send(502);
     } finally {
       starting.delete(id);

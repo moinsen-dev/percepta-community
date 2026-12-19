@@ -113,3 +113,52 @@ test("Stopp während des Aufbaus verhindert die Medienfreigabe", async (t) => {
     pending: false,
   });
 });
+
+test("Privater Zugang, Sprachsitzung ohne Kamera und keine Speichervorgabe", async (t) => {
+  let payload;
+  const server = service({
+    key: "fixture",
+    owner: "test",
+    limit: 60,
+    file: ":memory:",
+    create: async (_, init) => {
+      payload = JSON.parse(init.body);
+      return Response.json({}, { status: 503 });
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const headers = { "tailscale-user-login": "test", "x-percepta": "ios" };
+  const base = "http://127.0.0.1:" + server.address().port;
+  for (const h of [
+    {},
+    { "x-percepta": "ios" },
+    { ...headers, origin: "https://example.org" },
+    { ...headers, "tailscale-user-login": "other" },
+  ]) {
+    assert.equal((await fetch(base + "/balance", { headers: h })).status, 401);
+  }
+  const request = {
+    id: randomUUID(),
+    sdp: "m=audio",
+    seconds: 20,
+    video: false,
+    voice: "juni",
+  };
+  const start = (data) =>
+    fetch(base + "/start", {
+      headers,
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  assert.equal(
+    (await start({ ...request, sdp: "m=audio m=video" })).status,
+    400,
+  );
+  assert.equal((await start(request)).status, 502);
+  assert.equal(payload.session.model, "gpt-live-1.2");
+  assert.equal(payload.session.store, false);
+  assert.equal(payload.session.audio.output.voice, "juni");
+  assert.match(payload.session.instructions, /Kamera aus/);
+});

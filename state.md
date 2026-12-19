@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+19. Dezember 2026 · Die [Sprachabnahme](ios/SPRACHABNAHME.md) dokumentiert die erneute Prüfung aller 13 PRD-Kapitel mit der verbindlichen Bauentscheidung. Das Bedienkonzept in Build 2 erforderte trotz Diktat und Vorlesen die Auswahl einer Funktion über die Oberfläche. Die Testfassung hatte keinen eingerichteten Livezugang.
+
+1. Build 3 trennt lokale Sprachaufträge und das ausdrücklich freigegebene Livegespräch. Beide nutzen denselben Gesprächseinstieg. Private Einträge verlassen den Weltgraphen dafür nicht.
+2. GPT Live 1.2 wurde mit künstlichen Daten am Mac und über die native Verbindung am iPhone geprüft. Der erste reine Verbindungstest lieferte keinen Ton. Die Wiederholung mit einer kontinuierlichen synthetischen Tonspur lieferte Sprache und Transkript. Die Testsuite benötigt keine bezahlten Aufrufe.
+3. Die Alltagsabnahme bleibt offen. Der lokale Sprachmodus verwendet festgelegte Befehle. Freie lokale Texte verwenden weiterhin die Systemstimme. Die Website und das frühere Interviewprojekt bleiben unverändert.
+
+## Historischer Stand von Build 2
+
 19. Dezember 2026 · Build 2 ersetzt das frühere Journal durch die eingebettete Weltgraph DB. Die frühere Annahme eines zusätzlich nötigen Graphdienstes war falsch. Die Entscheidung für das Swift-Paket ermöglicht persönliche Angaben, Ortsbeziehungen und Quellen lokal auf dem iPhone. Die vorhandene Website und die getrennte ältere Test-App bleiben unverändert.
 
 1. Umgesetzt sind die [persönlichen Angaben und der Gerätewechsel](ios/README.md) mit expliziter Auswahl, Gültigkeit und Löschvorschau.

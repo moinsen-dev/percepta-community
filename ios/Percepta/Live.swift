@@ -2,7 +2,22 @@ import AVFoundation
 import SwiftUI
 import WebRTC
 
-private struct Access {
+struct Access {
+  static let provisioned: Access? = {
+    guard
+      let url = Bundle.main.url(
+        forResource: "PrivateEndpoint", withExtension: "txt", subdirectory: "Configuration"),
+      let value = try? String(contentsOf: url, encoding: .utf8),
+      let host = URL(string: value.cleaned), host.scheme == "https",
+      host.host?.hasSuffix(".ts.net") == true
+    else { return nil }
+    return Access(privateHost: host)
+  }()
+  private init(privateHost: URL) {
+    host = privateHost
+    pass = ""
+  }
+
   let host: URL
   let pass: String
   init?(_ address: String, _ pass: String) {
@@ -15,7 +30,11 @@ private struct Access {
   }
   func call(_ route: String, _ payload: [String: Any]? = nil) async throws -> [String: Any] {
     var request = URLRequest(url: host.appending(path: route), timeoutInterval: 22)
-    request.setValue("Bearer " + pass, forHTTPHeaderField: "Authorization")
+    if pass.isEmpty {
+      request.setValue("ios", forHTTPHeaderField: "X-Percepta")
+    } else {
+      request.setValue("Bearer " + pass, forHTTPHeaderField: "Authorization")
+    }
     if let payload {
       request.httpMethod = "POST"
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -31,7 +50,57 @@ private struct Access {
   }
 }
 
-@MainActor @Observable private final class Call {
+final class LiveEvents: NSObject, RTCDataChannelDelegate {
+  let receive: @Sendable (String, String) -> Void
+  init(_ receive: @escaping @Sendable (String, String) -> Void) { self.receive = receive }
+  func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {}
+  func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
+    guard let e = try? JSONSerialization.jsonObject(with: buffer.data) as? [String: Any],
+      let kind = e["type"] as? String
+    else { return }
+    receive(kind, e["delta"] as? String ?? "")
+  }
+}
+@MainActor @Observable final class Call {
+  var server: Access? = Access.provisioned
+  var video = false
+  var caption = ""
+  var onEnd: ((String) -> Void)?
+  private var channel: RTCDataChannel?
+  private var events: LiveEvents?
+  private var heard = ""
+  private var lastFragment = Date.distantPast
+  var localRequested = false
+  var remaining = 0
+  func consume(_ kind: String, _ delta: String) {
+    if kind == "session.closed" {
+      end("Livegespräch beendet.")
+      return
+    }
+    if kind == "session.output_transcript.delta" { caption = String((caption + delta).suffix(450)) }
+    if kind == "session.input_transcript.delta" {
+      if Date.now.timeIntervalSince(lastFragment) > 2 { heard = "" }
+      lastFragment = .now
+      heard = String((heard + delta).suffix(250))
+      if Self.localRequested(heard) {
+        localRequested = true
+        end()
+        return
+      }
+      if Self.stopRequested(heard) { end("Live beendet. Mikrofon und Kamera aus.") }
+    }
+  }
+  static func localRequested(_ input: String) -> Bool {
+    let words = input.lowercased().split(whereSeparator: { !$0.isLetter }).joined(separator: " ")
+    return ["percepta lokal", "perzepta lokal", "zurück zum sprachmodus", "zurück zu percepta"]
+      .contains { words == $0 || words.hasSuffix(" " + $0) }
+  }
+  static func stopRequested(_ input: String) -> Bool {
+    let words = input.lowercased().split(whereSeparator: { !$0.isLetter }).joined(separator: " ")
+    return ["stopp", "stop", "ruhe", "live beenden", "live aus", "gespräch beenden", "kamera aus"]
+      .contains { words == $0 || words.hasSuffix(" " + $0) }
+  }
+
   var running = false
   var status = ""
   var seconds = 0
@@ -46,43 +115,47 @@ private struct Access {
   func check(_ server: Access) async {
     do {
       let balance = try await server.call("balance")
+      guard !running else { return }
       seconds = balance["seconds"] as? Int ?? 0
       pending = balance["pending"] as? Bool ?? true
       status =
         pending
         ? "Abrechnung offen. Keine weitere Sitzung möglich." : "Noch \(seconds) Sekunden verfügbar."
     } catch {
+      guard !running else { return }
       status = "Guthaben nicht abrufbar. Die lokale Hilfe bleibt verfügbar."
       seconds = 0
     }
   }
-  func begin(_ server: Access, duration: Int) {
+  func begin(_ server: Access, duration: Int, video: Bool = true) {
     guard !running && !pending && seconds >= duration else { return }
+    localRequested = false
+    self.video = video
+    caption = ""
+    heard = ""
+    remaining = duration
     let id = UUID().uuidString
     current = id
     running = true
     status = "Verbindung wird vorbereitet"
     task = Task {
       do {
-        guard await AVCaptureDevice.requestAccess(for: .video),
-          await AVAudioApplication.requestRecordPermission(),
-          let device = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == .back }
-          ),
-          let format = RTCCameraVideoCapturer.supportedFormats(for: device).filter({
-            $0.videoSupportedFrameRateRanges.contains {
-              $0.minFrameRate <= 15 && $0.maxFrameRate >= 15
-            }
-          }).min(by: {
-            abs(Int($0.formatDescription.dimensions.width) - 640)
-              < abs(Int($1.formatDescription.dimensions.width) - 640)
-          })
-        else {
-          throw URLError(.cannotDecodeRawData)
+        guard await AVAudioApplication.requestRecordPermission() else {
+          throw URLError(.userAuthenticationRequired)
         }
         try Task.checkCancellation()
+        if video {
+          guard await AVCaptureDevice.requestAccess(for: .video) else {
+            throw URLError(.userAuthenticationRequired)
+          }
+        }
+        try Task.checkCancellation()
+        let settings = RTCAudioSessionConfiguration.webRTC()
+        settings.categoryOptions.formUnion([.defaultToSpeaker, .allowBluetoothHFP])
+        RTCAudioSessionConfiguration.setWebRTC(settings)
         let factory = RTCPeerConnectionFactory(
           encoderFactory: RTCDefaultVideoEncoderFactory(),
-          decoderFactory: RTCDefaultVideoDecoderFactory())
+          decoderFactory: RTCDefaultVideoDecoderFactory(), audioDevice: nil)
         self.factory = factory
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
@@ -90,30 +163,65 @@ private struct Access {
         guard let pc = factory.peerConnection(with: config, constraints: constraints, delegate: nil)
         else { throw URLError(.cannotConnectToHost) }
         peer = pc
-        let source = factory.videoSource()
-        let cam = RTCCameraVideoCapturer(delegate: source)
-        capture = cam
         let audio = factory.audioTrack(withTrackId: "mic")
-        let video = factory.videoTrack(with: source, trackId: "rear")
         audio.isEnabled = false
-        video.isEnabled = false
         pc.add(audio, streamIds: ["percepta"])
-        pc.add(video, streamIds: ["percepta"])
+        var cameraTrack: RTCVideoTrack?
+        if video {
+          guard
+            let device = RTCCameraVideoCapturer.captureDevices().first(where: {
+              $0.position == .back
+            }),
+            let format = RTCCameraVideoCapturer.supportedFormats(for: device).filter({
+              $0.videoSupportedFrameRateRanges.contains {
+                $0.minFrameRate <= 15 && $0.maxFrameRate >= 15
+              }
+            }).min(by: {
+              abs(Int($0.formatDescription.dimensions.width) - 640)
+                < abs(Int($1.formatDescription.dimensions.width) - 640)
+            })
+          else { throw URLError(.cannotDecodeRawData) }
+          let source = factory.videoSource()
+          let cam = RTCCameraVideoCapturer(delegate: source)
+          capture = cam
+          let track = factory.videoTrack(with: source, trackId: "rear")
+          track.isEnabled = false
+          cameraTrack = track
+          pc.add(track, streamIds: ["percepta"])
+          try await cam.startCapture(with: device, format: format, fps: 15)
+          try Task.checkCancellation()
+        }
+        let receiver = LiveEvents { [weak self = self] kind, delta in
+          Task { @MainActor in
+            guard let self, self.current == id else { return }
+            self.consume(kind, delta)
+          }
+        }
+        events = receiver
+        guard
+          let dc = pc.dataChannel(
+            forLabel: "oai-events", configuration: RTCDataChannelConfiguration())
+        else { throw URLError(.cannotConnectToHost) }
+        channel = dc
+        dc.delegate = receiver
         let offer = try await pc.offer(for: constraints)
         try await pc.setLocalDescription(offer)
         try Task.checkCancellation()
+        let start = ContinuousClock.now
         access = server
         let response = try await server.call(
-          "start", ["id": id, "seconds": duration, "sdp": offer.sdp])
+          "start",
+          [
+            "id": id, "seconds": duration, "sdp": offer.sdp, "video": video,
+            "voice": UserDefaults.standard.string(forKey: "liveVoice") ?? "nuri",
+          ])
         try Task.checkCancellation()
         guard let sdp = response["sdp"] as? String else { throw URLError(.badServerResponse) }
         try await pc.setRemoteDescription(RTCSessionDescription(type: .answer, sdp: sdp))
         try Task.checkCancellation()
-        try await cam.startCapture(with: device, format: format, fps: 15)
-        try Task.checkCancellation()
         audio.isEnabled = true
-        video.isEnabled = true
-        let start = ContinuousClock.now
+        cameraTrack?.isEnabled = true
+
         while start.duration(to: .now) < .seconds(duration) {
           try Task.checkCancellation()
           let elapsed = Int(start.duration(to: .now).components.seconds)
@@ -121,6 +229,7 @@ private struct Access {
             if !connected {
               UIAccessibility.post(notification: .announcement, argument: "Livehilfe verbunden")
             }
+            remaining = max(0, duration - elapsed)
             connected = true
             status = "Live · noch höchstens \(duration - elapsed) Sekunden"
             if elapsed == duration - 10 {
@@ -145,6 +254,11 @@ private struct Access {
     peer?.senders.forEach { $0.track?.isEnabled = false }
     capture?.stopCapture(completionHandler: {})
     capture = nil
+    channel?.close()
+    channel = nil
+    events = nil
+    caption = ""
+    heard = ""
     peer?.close()
     peer = nil
     factory = nil
@@ -152,88 +266,16 @@ private struct Access {
     running = false
     status = message
     seconds = 0
-    UIAccessibility.post(notification: .announcement, argument: message)
+    UINotificationFeedbackGenerator().notificationOccurred(.warning)
     if let server = access {
-      Task { _ = try? await server.call("stop", ["id": id]) }
+      Task {
+        _ = try? await server.call("stop", ["id": id])
+        try? await Task.sleep(for: .seconds(1))
+        guard !self.running else { return }
+        await self.check(server)
+      }
     }
     access = nil
-  }
-}
-struct LiveScreen: View {
-  @Environment(Book.self) private var book
-  @Environment(\.scenePhase) private var phase
-  @State private var address = ""
-  @State private var token = ""
-  @State private var call = Call()
-  @State private var duration = 60
-  @State private var consent = false
-  var body: some View {
-    Form {
-      Section {
-        if !call.status.isEmpty { Text(call.status).font(.headline) }
-        if call.running {
-          Button("Sofort beenden", role: .destructive) { call.end() }.font(.title2.bold())
-        } else {
-          Text(
-            "Livehilfe liest mit dir Schilder und Packungen im Stand. Keine Gehführung. Dafür brauchst du einen eingerichteten Zugang. Ohne Zugang entstehen keine Kosten."
-          )
-          Row("Stattdessen lokal lesen", "text.viewfinder", .read)
-        }
-      }
-      if !call.running {
-        Section("Zugang deines Anbieters") {
-          TextField("HTTPS-Adresse", text: $address).textInputAutocapitalization(.never)
-            .keyboardType(.URL).autocorrectionDisabled()
-          SecureField("Zugangscode", text: $token)
-          Text(
-            "Adresse und Code erhältst du vom Betreiber der Livehilfe. Keinen API-Schlüssel eingeben."
-          ).font(
-            .footnote)
-          Button("Guthaben prüfen") {
-            if let server = Access(address, token) {
-              Task { await call.check(server) }
-            } else {
-              book.error =
-                "HTTPS-Adresse und gültigen Zugangscode eintragen. Keinen OpenAI-Schlüssel verwenden."
-            }
-          }
-        }
-        if call.seconds > 0 && !call.pending {
-          Section {
-            Picker("Zeitlimit", selection: $duration) {
-              ForEach([30, 60, 120], id: \.self) { Text("\($0) Sekunden").tag($0) }
-            }
-            Button("Livehilfe anfragen") { consent = true }.disabled(duration > call.seconds)
-          } footer: {
-            Text("Abrechnung aus dem Zeitkonto, keine private Nachzahlung.")
-          }
-        }
-      }
-    }.navigationTitle("Livehilfe")
-      .onChange(of: address) { call.seconds = 0 }
-      .onChange(of: token) { call.seconds = 0 }
-      .alert("Kamera und Mikrofon freigeben?", isPresented: $consent) {
-        Button("Jetzt übertragen") {
-          if let server = Access(address, token) {
-            book.voice.stop()
-            call.begin(server, duration: duration)
-          }
-        }
-        Button("Abbrechen", role: .cancel) {}
-      } message: {
-        Text(
-          "OpenAI erhält bis zu \(duration) Sekunden Bild und Ton. Das Zeitkonto trägt die Kosten. Keine privaten Dokumente oder unbeteiligten Personen zeigen."
-        )
-      }
-      .onDisappear { call.end() }
-      .onChange(of: phase) { _, state in if state == .background { call.end() } }
-      .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification))
-    { event in
-      if event.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-        == AVAudioSession.InterruptionType.began.rawValue
-      {
-        call.end()
-      }
-    }
+    onEnd?(message)
   }
 }

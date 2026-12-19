@@ -11,9 +11,7 @@ struct Notes: View {
             draft: Note(place: book.data.trip.destination, text: "", detail: book.data.trip.detail))
         }
         NavigationLink("Gerätewechsel") { MemoryTransfer() }
-        LabeledContent("Suche") {
-          Entry("Suchen", $search).accessibilityHint("Nach Ort, Absender oder Text suchen")
-        }
+        Entry("Suchen", $search).accessibilityHint("Nach Ort, Absender oder Text suchen")
       }
       if book.data.notes.isEmpty {
         Text("Du bestimmst, was bleibt. Kamerabilder werden hier nie gespeichert.")

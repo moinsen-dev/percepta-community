@@ -17,3 +17,4 @@ xcuserdata/
 *.xcuserstate
 ios/LiveServer/*.sqlite*
 ios/Dependencies/
+ios/Percepta/Configuration/PrivateEndpoint.txt

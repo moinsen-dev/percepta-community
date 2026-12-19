@@ -5,7 +5,11 @@ const {
   PERCEPTA_SECONDS: limit,
   PERCEPTA_DATABASE: file = "time.sqlite",
 } = process.env;
-service({ key, pass, limit, file }).listen(
-  Number(process.env.PORT || 8092),
-  "127.0.0.1",
-);
+process.umask(0o077);
+service({
+  key,
+  pass,
+  limit,
+  file,
+  owner: process.env.PERCEPTA_TAILNET_OWNER,
+}).listen(Number(process.env.PORT || 8092), "127.0.0.1");

@@ -8,6 +8,8 @@ import SwiftUI
       if ProcessInfo.processInfo.arguments.contains("-perceptaUITest") {
         let test = Book(file: URL.temporaryDirectory.appending(path: UUID().uuidString))
         test.data.automatic = false
+        test.dialog.simulate = true
+        test.dialog.call.server = nil
         if ProcessInfo.processInfo.arguments.contains("memory") {
           test.data.trip.destination = "Gemeindehaus"
           test.data.trip.detail = "Nord"
@@ -38,14 +40,19 @@ import SwiftUI
         .onChange(of: phase) { _, value in
           if value == .active { book.purge() }
           if value == .background {
+            if book.dialog.showing { book.dialog.stop(silent: true) }
             book.voice.stop()
             book.last = ""
           }
         }
         .onReceive(
           NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
-        ) { _ in
-          if book.voice.listening != nil { book.voice.stop() }
+        ) { note in
+          if note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            == AVAudioSession.InterruptionType.began.rawValue
+          {
+            if book.dialog.showing { book.dialog.stop(silent: true) } else { book.voice.stop() }
+          }
         }
     }
   }
@@ -64,8 +71,31 @@ struct Home: View {
   @Environment(\.scenePhase) private var phase
   @Environment(\.dynamicTypeSize) private var size
   @State private var path: [Page] = []
+  @AppStorage("introOff") var introOff = false
+  @AppStorage("introduced") var introduced = false
+  @State var welcomed = false
+  func greet() {
+    guard phase == .active else { return }
+    if LaunchSpeech.shared.pending {
+      LaunchSpeech.shared.pending = false
+      welcomed = true
+      if !book.dialog.active && !book.dialog.call.running { book.dialog.open() }
+      return
+    }
+    guard !welcomed else { return }
+    welcomed = true
+    guard !ProcessInfo.processInfo.arguments.contains("-perceptaUITest"),
+      ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+      NSClassFromString("XCTestCase") == nil, !introOff
+    else { return }
+    book.voice.speak(
+      "Percepta. Tippe mit zwei Fingern, mit VoiceOver zweimal. Sag Hilfe für Beispiele.",
+      rate: 0.48, speaker: book.data.speaker, prompt: introduced ? "again" : "welcome")
+    introduced = true
+  }
   enum Page: Hashable { case trip, daily, read, notes, alerts, audio, live, list }
   var body: some View {
+    @Bindable var dialog = book.dialog
     NavigationStack(path: $path) {
       ScrollView {
         VStack(alignment: .leading, spacing: 16) {
@@ -92,10 +122,24 @@ struct Home: View {
               .font(.headline).frame(minHeight: 48)
             }
           }
+          Button {
+            dialog.open()
+          } label: {
+            Label("Mit Percepta sprechen", systemImage: "waveform").font(.title2.bold()).frame(
+              maxWidth: .infinity, minHeight: 62)
+          }.buttonStyle(.borderedProminent).foregroundStyle(Color(uiColor: .systemBackground))
+            .accessibilityHint("Auch mit zwei Fingern doppeltippen.")
+          Text(
+            "Zum Starten oder Stoppen mit zwei Fingern einmal tippen, mit VoiceOver zweimal. Nach dem Ton sprechen."
+          ).font(.subheadline)
+          NavigationLink(value: Page.live) {
+            Label("GPT Livehilfe und Guthaben", systemImage: "waveform").font(.headline).frame(
+              minHeight: 46)
+          }
           Text("Was möchtest du tun?").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
           Tile(
             title: "Unterwegs", detail: "Reise und Orientierung", icon: "location.north.fill",
-            page: .trip, prominent: true)
+            page: .trip, prominent: false)
           Tile(
             title: "Alltag", detail: "Einkauf, Post und mehr", icon: "basket.fill", page: .daily,
             prominent: false)
@@ -106,8 +150,7 @@ struct Home: View {
             Row("Orte und Notizen", "bookmark", .notes, accessory: true)
             Divider()
             Row("Zeitpläne und Erinnerungen", "bell", .alerts, accessory: true)
-            Divider()
-            Row("Livehilfe und Guthaben", "waveform", .live, accessory: true)
+
           }.padding(.horizontal).background(
             Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
           Label("Kamera aus · Lesen funktioniert lokal.", systemImage: "lock")
@@ -130,6 +173,15 @@ struct Home: View {
         }
       }
     }
+    .background { if !dialog.showing { TwoFinger { dialog.open() } } }
+    .accessibilityAction(.magicTap) { dialog.open() }
+    .fullScreenCover(isPresented: $dialog.showing) { VoiceScreen() }
+    .onAppear {
+      dialog.setup()
+      greet()
+    }
+    .onChange(of: phase) { _, _ in greet() }
+    .onReceive(NotificationCenter.default.publisher(for: LaunchSpeech.requested)) { _ in greet() }
     .safeAreaInset(edge: .bottom) {
       if path.last != .live
         && (!book.last.isEmpty || book.voice.listening != nil || book.processing)
@@ -167,7 +219,12 @@ struct Home: View {
           book.voice.problem = nil
         })
     ) {
-      Button("OK") {}
+      if book.voice.needsApproval {
+        Button("Audioausgabe erlauben") { book.voice.needsApproval = false }
+        Button("Stumm bleiben", role: .cancel) {}
+      } else {
+        Button("OK") {}
+      }
     } message: {
       Text(book.error ?? book.voice.problem ?? "")
     }
@@ -251,18 +308,31 @@ struct DailyScreen: View {
   }
 }
 struct SettingsScreen: View {
+  @AppStorage("introOff") var introOff = false
   @Environment(Book.self) var book
   var body: some View {
     @Bindable var book = book
     Form {
       Section("Stimme") {
-        Toggle("Automatisch vorlesen", isOn: $book.data.automatic)
+        Toggle("Hinweise außerhalb des Sprachmodus vorlesen", isOn: $book.data.automatic)
         Toggle("Lautsprecher bevorzugen", isOn: $book.data.speaker)
-        Text("Bei VoiceOver gilt die Systemausgabe. Andere Personen können den Lautsprecher hören.")
-          .font(.footnote)
-        Text("Sprechtempo · \(Int((book.data.rate * 100).rounded())) von 100")
-        Slider(value: $book.data.rate, in: 0.32...0.6) { Text("Sprechtempo") }
-        Button("Stimme ausprobieren") {
+        Text(
+          "Für freie lokale Texte gilt die iPhone-Stimme. Andere Personen können den Lautsprecher hören."
+        )
+        .font(.footnote)
+        VStack(alignment: .leading) {
+          Text("Lokales Sprechtempo")
+          Slider(value: $book.data.rate, in: 0.32...0.6) { Text("Sprechtempo") }
+          HStack {
+            Text("Langsam")
+            Spacer()
+            Text("Schnell")
+          }.font(.subheadline)
+        }
+        Toggle("Startansage", isOn: Binding(get: { !introOff }, set: { introOff = !$0 }))
+        Button("GPT Live · Aufnahme mit Nuri") { book.preview("testA") }
+        Button("Lokale Dialogstimme anhören") { book.preview("sample") }
+        Button("Systemstimme für lokale Texte testen") {
           book.say("Du kannst jede Ansage stoppen und wiederholen.", force: true)
         }
       }
